@@ -18,6 +18,8 @@ import {
   stopRecognitionSession
 } from "./speech-engine.js";
 import { createGamesAndReviewController } from "./games-review.js";
+import { createInteractiveGlobe } from "./globe-3d.js";
+import { createKanaAndTravelController } from "./kana-travel.js";
 
 const STORAGE_KEY = "wafuu_tabigaku_v2";
 const LEGACY_STORAGE_KEY = "wafuu_tabigaku_v1";
@@ -63,6 +65,9 @@ function loadState() {
 let state = loadState();
 let activeSpeakItem = { jp: "", kana: "", zh: "", vocabKey: "" };
 let gamesController = null;
+let globeController = null;
+let kanaTravelController = null;
+let currentStageView = "globe";
 
 function escapeHtml(str) {
   return String(str || "")
@@ -358,17 +363,7 @@ function renderMapPins() {
     labelText.textContent = (hasStamp ? "💮" : "") + shortName;
     g.appendChild(labelText);
 
-    const selectSpot = () => {
-      state.selectedSpotId = spot.id;
-      saveState();
-      renderMapPins();
-      renderStudio();
-      if (current3dTheme !== spot.seasonKey) {
-        buildParticles(spot.seasonKey);
-      }
-      playAmbientSound(spot.senses.auditory.soundType || "wind_snow");
-      showToast(`已切換至「${spot.name}」`);
-    };
+    const selectSpot = () => activateSpotById(spot.id, true);
 
     g.addEventListener("click", selectSpot);
     g.addEventListener("keydown", e => {
@@ -741,7 +736,61 @@ function handleStartMic() {
 // ============================================================================
 // 事件綁定與 PWA Service Worker 註冊
 // ============================================================================
+function activateSpotById(spotId, syncGlobe = true) {
+  const spot = JAPAN_SPOTS.find(s => s.id === spotId);
+  if (!spot) return;
+  state.selectedSpotId = spot.id;
+  saveState();
+  renderMapPins();
+  renderStudio();
+  if (syncGlobe && globeController) {
+    globeController.focusSpot(spot.id);
+  }
+  if (current3dTheme !== spot.seasonKey) {
+    buildParticles(spot.seasonKey);
+  }
+  playAmbientSound(spot.senses.auditory.soundType || "wind_snow");
+  showToast(`已切換至「${spot.name}」`);
+}
+
+function setStageView(view) {
+  currentStageView = view;
+  const globeStage = document.getElementById("globeStage");
+  const mapStage = document.getElementById("mapStage");
+  document.querySelectorAll("#stageViewSwitcher .stage-switch-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.stage === view);
+  });
+  if (globeStage) globeStage.style.display = view === "globe" ? "block" : "none";
+  if (mapStage) mapStage.style.display = view === "map" ? "block" : "none";
+  if (globeController) {
+    globeController.setVisible(view === "globe");
+  }
+}
+
 function bindCoreEvents() {
+  document.querySelectorAll("#stageViewSwitcher .stage-switch-btn").forEach(btn => {
+    btn.addEventListener("click", () => setStageView(btn.dataset.stage));
+  });
+
+  document.getElementById("btnGlobeFocusJapan")?.addEventListener("click", () => {
+    globeController?.resetToJapan();
+    showToast("已對準日本列島，可拖曳自由撥動地球");
+  });
+
+  document.getElementById("btnGlobeSpaceMode")?.addEventListener("click", e => {
+    const on = globeController?.toggleSpaceMode();
+    e.currentTarget.classList.toggle("active", Boolean(on));
+  });
+
+  document.getElementById("btnGlobeAutoRotate")?.addEventListener("click", e => {
+    const on = globeController?.toggleAutoRotate();
+    e.currentTarget.classList.toggle("active", Boolean(on));
+  });
+
+  document.getElementById("btnGlobeCinemaFx")?.addEventListener("click", e => {
+    const on = globeController?.toggleCinemaFx();
+    e.currentTarget.classList.toggle("active", Boolean(on));
+  });
   document.querySelectorAll("#jlptTabs .jlpt-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       state.level = btn.dataset.level;
@@ -918,13 +967,40 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  kanaTravelController = createKanaAndTravelController({
+    addXp,
+    showToast,
+    openSpeakingModal,
+    openModalById,
+    closeModalById
+  });
+
   updateHeaderBadges();
   renderRegionFilterBar();
   renderMapPins();
   renderStudio();
   initMapParallax();
   init3DScene();
+
+  globeController = createInteractiveGlobe({
+    containerEl: document.getElementById("globeStage"),
+    canvasEl: document.getElementById("globeCanvas"),
+    labelsLayerEl: document.getElementById("globeLabelsLayer"),
+    clockBadgeEl: document.getElementById("globeClockBadge"),
+    spots: JAPAN_SPOTS,
+    getSelectedSpotId: () => state.selectedSpotId,
+    getStamps: () => state.stamps,
+    onSelectSpot: spotId => activateSpotById(spotId, false)
+  });
+
+  if (!globeController) {
+    setStageView("map");
+  } else {
+    globeController.focusSpot(state.selectedSpotId);
+  }
+
   bindCoreEvents();
   gamesController.bindGameAndReviewEvents();
+  kanaTravelController.bindEvents();
   registerServiceWorker();
 });

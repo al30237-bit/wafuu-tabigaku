@@ -56,6 +56,8 @@
       <div class="topbar-controls">
         <span class="pill-badge xp" id="xpBadge">✨ 0 XP</span>
         <span class="pill-badge" id="stampBadge">印章 0/11</span>
+        <button class="btn btn-primary btn-sm" id="btnOpenKana">あア 五十音</button>
+        <button class="btn btn-indigo btn-sm" id="btnOpenTravel">🧳 旅遊對話</button>
         <button class="btn btn-indigo btn-sm" id="btnOpenListening">🎧 聽音辨字</button>
         <button class="btn btn-gold btn-sm" id="btnOpenScramble">🧩 句型重組</button>
         <button class="btn btn-matcha btn-sm" id="btnOpenNotebook">📖 複習本 (<span id="notebookCount">0</span>)</button>
@@ -69,15 +71,34 @@
       <section class="map-panel washi-card-frame">
         <div class="map-header">
           <div class="map-title-group">
-            <h2>🗺️ 手繪和風日本列島地圖（11 大地區）</h2>
-            <p>點選「📍 圖釘」切換情境，感受 3D 季節粒子與在地環境音效</p>
+            <h2>🌍 互動地球儀 × 手繪日本列島</h2>
+            <p>拖曳旋轉地球或切換手繪地圖，點擊城市標籤立即進入日語情境</p>
           </div>
-          <span class="pill-badge" id="currentSeasonBadge">❄️ 細雪・北國</span>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div class="stage-view-switcher" id="stageViewSwitcher">
+              <button type="button" class="stage-switch-btn active" data-stage="globe">🌍 3D 地球儀</button>
+              <button type="button" class="stage-switch-btn" data-stage="map">🗺️ 手繪地圖</button>
+            </div>
+            <span class="pill-badge" id="currentSeasonBadge">❄️ 細雪・北國</span>
+          </div>
         </div>
 
         <div class="region-filter-bar" id="regionFilterBar"></div>
 
-        <div class="map-stage" id="mapStage">
+        <!-- 3D Armillary Globe Stage -->
+        <div class="globe-stage" id="globeStage">
+          <div class="globe-clock-pill" id="globeClockBadge">春櫻・12:30 UTC+9</div>
+          <canvas id="globeCanvas" aria-label="3D 互動日本地球儀"></canvas>
+          <div class="globe-labels-layer" id="globeLabelsLayer"></div>
+          <div class="globe-controls-dock">
+            <button type="button" class="globe-pill-btn" id="btnGlobeFocusJapan">撥動地球</button>
+            <button type="button" class="globe-pill-btn" id="btnGlobeSpaceMode">太空模式</button>
+            <button type="button" class="globe-pill-btn active" id="btnGlobeAutoRotate">自轉</button>
+            <button type="button" class="globe-pill-btn active" id="btnGlobeCinemaFx">電影特效</button>
+          </div>
+        </div>
+
+        <div class="map-stage" id="mapStage" style="display:none;">
           <div class="map-parallax-layer" id="mapParallaxLayer">
             <svg id="japan-map-svg" viewBox="0 0 800 860" xmlns="http://www.w3.org/2000/svg" aria-label="手繪風日本地圖">
               <defs>
@@ -544,6 +565,90 @@
       </div>
 
       <div id="notebookListContainer"></div>
+    </div>
+  </div>
+
+  <!-- Modal 6: Kana (Hiragana & Katakana) Practice -->
+  <div class="modal-backdrop" id="kanaModal">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3 class="modal-title">あア 五十音平假名・片假名互動練習</h3>
+        <button class="close-btn" data-close="kanaModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="mode-tabs" id="kanaModeTabs" style="grid-template-columns: repeat(3, 1fr);">
+        <button type="button" class="mode-tab active" data-kanatab="chart">📖 互動五十音表</button>
+        <button type="button" class="mode-tab" data-kanatab="quiz">🎯 聽音・辨字測驗</button>
+        <button type="button" class="mode-tab" data-kanatab="write">✍️ 手寫臨摹畫布</button>
+      </div>
+
+      <!-- Tab 1: Interactive Chart -->
+      <div id="kanaChartView">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;" id="kanaScriptFilter">
+          <button type="button" class="region-chip active" data-script="both">平片對照（あ ア）</button>
+          <button type="button" class="region-chip" data-script="hira">僅平假名（ひらがな）</button>
+          <button type="button" class="region-chip" data-script="kata">僅片假名（カタカナ）</button>
+        </div>
+        <div class="kana-selected-banner" id="kanaSelectedDetail">
+          <span>👆 點擊下方任意五十音方塊，立即聽純正日語發音與記憶例字！</span>
+        </div>
+        <div class="kana-chart-grid" id="kanaChartGrid"></div>
+      </div>
+
+      <!-- Tab 2: Kana Quiz -->
+      <div id="kanaQuizView" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <select id="kanaQuizModeSelect" style="max-width:280px;">
+            <option value="listen_hira">🔊 聽發音 → 選平假名</option>
+            <option value="listen_kata">🔊 聽發音 → 選片假名</option>
+            <option value="hira_to_kata">🔄 看平假名 → 選片假名</option>
+            <option value="kana_to_romaji">🔤 看假名 → 選羅馬拼音</option>
+          </select>
+          <span class="pill-badge xp" id="kanaQuizCombo">🔥 0 Combo</span>
+        </div>
+
+        <div class="speak-target-box">
+          <div class="speak-jp-big" id="kanaQuizPrompt">🔊 聽發音選平假名</div>
+          <div id="kanaQuizSub" style="font-size:0.84rem; color:var(--text-muted); margin-top:4px;"></div>
+          <div style="display:flex; justify-content:center; gap:8px; margin-top:10px;">
+            <button type="button" class="btn btn-sm btn-indigo" id="btnKanaQuizReplay">🔊 重聽發音</button>
+            <button type="button" class="btn btn-sm btn-outline" id="btnKanaQuizNext">下一題 →</button>
+          </div>
+        </div>
+
+        <div class="kana-quiz-options-grid" id="kanaQuizOptions"></div>
+        <div id="kanaQuizFeedback" style="display:none; padding:10px 12px; border-radius:var(--radius-sm); font-size:0.86rem; margin-top:10px;"></div>
+      </div>
+
+      <!-- Tab 3: Handwriting Tracing Pad -->
+      <div id="kanaWriteView" style="display:none; text-align:center;">
+        <div id="kanaWriteInfo" style="font-size:0.88rem; font-weight:700; color:var(--indigo-ink); margin-bottom:6px;"></div>
+        <div class="kana-write-box">
+          <div class="kana-write-ghost" id="kanaWriteGhost">あ</div>
+          <canvas id="kanaWriteCanvas" width="320" height="320"></canvas>
+        </div>
+        <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
+          <button type="button" class="btn btn-sm btn-outline" id="btnPrevWriteKana">← 上一字</button>
+          <button type="button" class="btn btn-sm btn-indigo" id="btnSpeakWriteKana">🔊 聽發音</button>
+          <button type="button" class="btn btn-sm btn-gold" id="btnToggleWriteScript">切換為片假名</button>
+          <button type="button" class="btn btn-sm btn-outline" id="btnClearWrite">↺ 清除重寫</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnNextWriteKana">下一字 →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 7: Practical Japan Travel Dialogues -->
+  <div class="modal-backdrop" id="travelModal">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3 class="modal-title">🧳 日本實用旅遊對話（6 大實戰情境）</h3>
+        <button class="close-btn" data-close="travelModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="region-filter-bar" id="travelScenarioTabs"></div>
+      <div id="travelScenarioSubtitle" style="font-size:0.84rem; font-weight:700; color:var(--indigo-ink); margin-bottom:10px;"></div>
+      <div class="travel-phrase-list" id="travelPhraseList"></div>
     </div>
   </div>
 
