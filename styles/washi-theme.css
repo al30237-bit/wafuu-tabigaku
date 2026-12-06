@@ -1366,6 +1366,44 @@ select {
   pointer-events: none;
 }
 
+.globe-zoom-stack {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.globe-zoom-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(226, 180, 90, 0.62);
+  background: rgba(18, 22, 28, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #F6D88C;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.globe-zoom-btn:hover {
+  transform: scale(1.06);
+  background: rgba(226, 180, 90, 0.28);
+}
+
+.globe-zoom-btn.jp {
+  font-size: 0.95rem;
+}
+
 .globe-labels-layer {
   position: absolute;
   inset: 0;

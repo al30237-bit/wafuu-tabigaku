@@ -497,8 +497,8 @@ function renderVocabMode(container, spot, vocabList) {
             <div style="color:var(--text-muted);">${escapeHtml(v.exZh)}</div>
           </div>
           <div class="vocab-actions">
-            <button class="btn btn-sm btn-indigo" data-speak="${escapeAttr(v.word)}" data-rate="0.95">🔊 發音</button>
-            <button class="btn btn-sm btn-matcha" data-speak="${escapeAttr(v.word)}" data-rate="0.7">🐢 慢速</button>
+            <button class="btn btn-sm btn-indigo" data-speak="${escapeAttr(v.kana || v.word)}" data-rate="0.95">🔊 發音</button>
+            <button class="btn btn-sm btn-matcha" data-speak="${escapeAttr(v.kana || v.word)}" data-rate="0.7">🐢 慢速</button>
             <button class="btn btn-sm btn-outline" data-speak="${escapeAttr(v.exJp)}" data-rate="0.92">💬 例句</button>
             <button class="btn btn-sm btn-primary" data-mic-jp="${escapeAttr(v.word)}" data-mic-kana="${escapeAttr(v.kana)}" data-mic-zh="${escapeAttr(v.meaning)}" data-mic-key="${escapeAttr(key)}">🎤 跟讀</button>
           </div>
@@ -668,6 +668,12 @@ function renderDialogueMode(container, spot, dialogue) {
 // ============================================================================
 // 開口跟讀評分視窗
 // ============================================================================
+function getSpeakDemoText(item) {
+  // 單字跟讀優先使用校正假名（避免多音字誤唸）；完整句子使用原句（會經 TTS 校正表處理）
+  if (item.vocabKey && item.kana) return item.kana;
+  return item.jp;
+}
+
 function openSpeakingModal(item) {
   activeSpeakItem = item;
   document.getElementById("speakTargetJp").textContent = item.jp;
@@ -676,7 +682,7 @@ function openSpeakingModal(item) {
   document.getElementById("speakResultBox").style.display = "none";
   document.getElementById("micStatusText").textContent = "點擊麥克風開始開口說日語（ja-JP）";
   openModalById("speakModal");
-  speakJapanese(item.jp, 0.88, showToast);
+  speakJapanese(getSpeakDemoText(item), 0.88, showToast);
 }
 
 function handleStartMic() {
@@ -790,7 +796,21 @@ function bindCoreEvents() {
 
   document.getElementById("btnGlobeFocusJapan")?.addEventListener("click", () => {
     globeController?.resetToJapan();
-    showToast("已對準日本列島，可拖曳自由撥動地球");
+    showToast("🌍 已撥動地球儀，感受慣性自轉與晝夜掃過！");
+  });
+
+  document.getElementById("btnGlobeZoomIn")?.addEventListener("click", () => {
+    globeController?.zoomIn();
+  });
+
+  document.getElementById("btnGlobeZoomOut")?.addEventListener("click", () => {
+    globeController?.zoomOut();
+  });
+
+  document.getElementById("btnGlobeZoomJapan")?.addEventListener("click", () => {
+    globeController?.focusJapanClose();
+    document.getElementById("btnGlobeAutoRotate")?.classList.remove("active");
+    showToast("🇯🇵 已貼近日本列島，可用雙指或滾輪自由縮放細節！");
   });
 
   document.getElementById("btnGlobeSpaceMode")?.addEventListener("click", e => {
@@ -967,8 +987,8 @@ function bindCoreEvents() {
   });
 
   // Speaking Modal buttons
-  document.getElementById("btnSpeakDemoNormal").addEventListener("click", () => speakJapanese(activeSpeakItem.jp, 0.92, showToast));
-  document.getElementById("btnSpeakDemoSlow").addEventListener("click", () => speakSlow(activeSpeakItem.jp, showToast));
+  document.getElementById("btnSpeakDemoNormal").addEventListener("click", () => speakJapanese(getSpeakDemoText(activeSpeakItem), 0.92, showToast));
+  document.getElementById("btnSpeakDemoSlow").addEventListener("click", () => speakSlow(getSpeakDemoText(activeSpeakItem), showToast));
   document.getElementById("btnMicRecord").addEventListener("click", handleStartMic);
 
   // Close Modals

@@ -90,6 +90,11 @@
         <!-- 3D Armillary Globe Stage + CesiumJS High-Res Satellite Layer -->
         <div class="globe-stage" id="globeStage">
           <div class="globe-clock-pill" id="globeClockBadge">春分・12:30 UTC+8</div>
+          <div class="globe-zoom-stack" aria-label="地球儀縮放控制">
+            <button type="button" class="globe-zoom-btn" id="btnGlobeZoomIn" title="放大日本版圖">＋</button>
+            <button type="button" class="globe-zoom-btn" id="btnGlobeZoomOut" title="縮小地球">－</button>
+            <button type="button" class="globe-zoom-btn jp" id="btnGlobeZoomJapan" title="一鍵貼近日本列島">🇯🇵</button>
+          </div>
           <canvas id="globeCanvas" aria-label="NASA 4K 3D 互動日本地球儀"></canvas>
           <div class="globe-labels-layer" id="globeLabelsLayer"></div>
           <div class="cesium-layer" id="cesiumContainer" style="display:none;" aria-label="CesiumJS 高解析衛星地球"></div>

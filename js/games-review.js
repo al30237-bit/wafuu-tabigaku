@@ -229,7 +229,7 @@ export function createGamesAndReviewController(ctx) {
       btn.addEventListener("click", () => handleQuizAnswer(parseInt(btn.dataset.oidx, 10), btn));
     });
 
-    speakJapanese(q.correct.word, 0.92);
+    speakJapanese(q.correct.kana || q.correct.word, 0.92);
   }
 
   function handleQuizAnswer(chosenIdx, clickedBtn) {
@@ -551,8 +551,8 @@ export function createGamesAndReviewController(ctx) {
             </div>
             <div style="font-size:0.86rem; font-weight:700;">${escapeHtml(info.meaning)}</div>
             <div class="vocab-actions">
-              <button class="btn btn-sm btn-indigo" data-nb-speak="${escapeAttr(info.word)}" data-rate="0.95">🔊 朗讀</button>
-              <button class="btn btn-sm btn-matcha" data-nb-speak="${escapeAttr(info.word)}" data-rate="0.7">🐢 慢速</button>
+              <button class="btn btn-sm btn-indigo" data-nb-speak="${escapeAttr(info.kana || info.word)}" data-rate="0.95">🔊 朗讀</button>
+              <button class="btn btn-sm btn-matcha" data-nb-speak="${escapeAttr(info.kana || info.word)}" data-rate="0.7">🐢 慢速</button>
               <button class="btn btn-sm btn-primary" data-nb-mic-jp="${escapeAttr(info.word)}" data-nb-mic-kana="${escapeAttr(info.kana)}" data-nb-mic-zh="${escapeAttr(info.meaning)}" data-nb-mic-key="${escapeAttr(k)}">🎤 跟讀</button>
               ${isWeak ? `<button class="btn btn-sm btn-outline" data-nb-clear-weak="${escapeAttr(k)}">✓ 已掌握</button>` : ""}
             </div>
@@ -679,10 +679,10 @@ export function createGamesAndReviewController(ctx) {
     document.getElementById("btnNextQuizQuestion").addEventListener("click", nextQuizQuestion);
 
     document.getElementById("btnQuizReplayNormal").addEventListener("click", () => {
-      if (quizQuestions[quizIndex]) speakJapanese(quizQuestions[quizIndex].correct.word, 0.92);
+      if (quizQuestions[quizIndex]) speakJapanese(quizQuestions[quizIndex].correct.kana || quizQuestions[quizIndex].correct.word, 0.92);
     });
     document.getElementById("btnQuizReplaySlow").addEventListener("click", () => {
-      if (quizQuestions[quizIndex]) speakSlow(quizQuestions[quizIndex].correct.word);
+      if (quizQuestions[quizIndex]) speakSlow(quizQuestions[quizIndex].correct.kana || quizQuestions[quizIndex].correct.word);
     });
 
     // Grammar Scramble

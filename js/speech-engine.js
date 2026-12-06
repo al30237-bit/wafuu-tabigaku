@@ -203,6 +203,43 @@ export function stopSpeaking() {
   }
 }
 
+// 句內難讀漢字／多音字／外來語 TTS 發音校正表（確保 ja-JP 引擎唸法 100% 準確）
+const TTS_READING_OVERRIDES = [
+  ["防寒着", "ぼうかんぎ"],
+  ["金鯱", "きんしゃち"],
+  ["芳ばしさ", "こうばしさ"],
+  ["徽軫灯籠", "ことじとうろう"],
+  ["鹿威し", "ししおどし"],
+  ["雪吊り", "ゆきづり"],
+  ["替玉", "かえだま"],
+  ["老舗", "しにせ"],
+  ["漁火", "いさりび"],
+  ["佇まい", "たたずまい"],
+  ["侘び寂び", "わびさび"],
+  ["慈しみ", "いつくしみ"],
+  ["息吹", "いぶき"],
+  ["真骨頂", "しんこっちょう"],
+  ["醍醐味", "だいごみ"],
+  ["粉もん", "こなもん"],
+  ["食い倒れ", "くいだおれ"],
+  ["手羽先", "てばさき"],
+  ["味噌カツ", "みそかつ"],
+  ["串カツ", "くしかつ"],
+  ["シークヮーサー", "シークワーサー"],
+  ["ICカード", "アイシーカード"],
+  ["Wi-Fi", "ワイファイ"]
+];
+
+export function calibrateJapaneseForTTS(text) {
+  let out = String(text || "");
+  for (const [src, reading] of TTS_READING_OVERRIDES) {
+    if (out.includes(src)) {
+      out = out.split(src).join(reading);
+    }
+  }
+  return out;
+}
+
 /**
  * 播放純正日語（ja-JP）
  * 注意：在 iOS Safari 中應由使用者點擊事件同步呼叫以確保順利出聲
@@ -219,7 +256,8 @@ export function speakJapanese(text, rateOverride = null, onUnavailable = null) {
   } catch (_) {}
 
   const prefs = voicePrefsGetter();
-  const utter = new SpeechSynthesisUtterance(String(text));
+  const calibratedText = calibrateJapaneseForTTS(text);
+  const utter = new SpeechSynthesisUtterance(calibratedText);
 
   if (jaVoices.length === 0) {
     refreshJapaneseVoices();
