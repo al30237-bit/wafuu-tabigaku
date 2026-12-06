@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#264653" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="和風旅學 N1-N5" />
+  <meta name="description" content="手繪和風日本互動地圖，結合3D沉浸式粒子、五感記憶體驗、純正日語語音跟讀、聽音辨字計時挑戰、文法句型重組與JLPT N5-N1情境會話學習。" />
+  <title>和風旅學｜手繪日本五感沉浸式日語互動地圖（N5–N1）</title>
+
+  <!-- PWA Manifest & Icons (GitHub Pages subpath-safe relative paths) -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+
+  <!-- Fonts: Noto Serif TC, Noto Sans TC, Shippori Mincho, Zen Maru Gothic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700;900&family=Shippori+Mincho:wght@500;700;800&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet" />
+
+  <!-- Modular Washi Theme Stylesheet -->
+  <link rel="stylesheet" href="./styles/washi-theme.css" />
+
+  <!-- Three.js for 3D seasonal particle immersion (cached by sw.js for offline use) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+</head>
+<body>
+  <div class="washi-overlay"></div>
+  <canvas id="bg3d-canvas"></canvas>
+
+  <div class="app-shell">
+    <!-- PWA Install Banner -->
+    <div id="pwaBanner" class="pwa-banner">
+      <div>
+        <strong>📱 將「和風旅學」安裝到手機桌面</strong>
+        <div style="font-size:0.78rem; opacity:0.9;">支援 100% 離線快取、純正日語朗讀、開口跟讀、計時聽音辨字與文法句型重組。</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-shrink:0;">
+        <button id="btnInstallPwa" class="btn btn-primary btn-sm">立即安裝</button>
+        <button id="btnDismissPwa" class="btn btn-outline btn-sm">稍後</button>
+      </div>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-hanko">和風<br/>旅學</div>
+        <div>
+          <h1 class="brand-title">手繪日本五感沉浸式日語地圖</h1>
+          <p class="brand-sub">探索 11 大日本地區・機場・名產美食・3D 五感與 JLPT N5–N1 情境會話</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <span class="pill-badge xp" id="xpBadge">✨ 0 XP</span>
+        <span class="pill-badge" id="stampBadge">印章 0/11</span>
+        <button class="btn btn-indigo btn-sm" id="btnOpenListening">🎧 聽音辨字</button>
+        <button class="btn btn-gold btn-sm" id="btnOpenScramble">🧩 句型重組</button>
+        <button class="btn btn-matcha btn-sm" id="btnOpenNotebook">📖 複習本 (<span id="notebookCount">0</span>)</button>
+        <button class="btn btn-outline btn-sm" id="btnOpenVoice">🎙️ 語音設定</button>
+      </div>
+    </header>
+
+    <!-- Main Split View: Map Left + Studio Right -->
+    <main class="main-grid">
+      <!-- Left: Hand-drawn Japanese Map -->
+      <section class="map-panel washi-card-frame">
+        <div class="map-header">
+          <div class="map-title-group">
+            <h2>🗺️ 手繪和風日本列島地圖（11 大地區）</h2>
+            <p>點選「📍 圖釘」切換情境，感受 3D 季節粒子與在地環境音效</p>
+          </div>
+          <span class="pill-badge" id="currentSeasonBadge">❄️ 細雪・北國</span>
+        </div>
+
+        <div class="region-filter-bar" id="regionFilterBar"></div>
+
+        <div class="map-stage" id="mapStage">
+          <div class="map-parallax-layer" id="mapParallaxLayer">
+            <svg id="japan-map-svg" viewBox="0 0 800 860" xmlns="http://www.w3.org/2000/svg" aria-label="手繪風日本地圖">
+              <defs>
+                <filter id="washiSketch" x="-5%" y="-5%" width="110%" height="110%">
+                  <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="3" seed="7" result="noise" />
+                  <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.2" xChannelSelector="R" yChannelSelector="G" />
+                </filter>
+                <filter id="pinShadow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#182E38" flood-opacity="0.28" />
+                </filter>
+                <linearGradient id="landGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#FBF7EE" />
+                  <stop offset="100%" stop-color="#EFE4CE" />
+                </linearGradient>
+                <linearGradient id="hokkaidoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#F6FAFC" />
+                  <stop offset="100%" stop-color="#E2EEF5" />
+                </linearGradient>
+              </defs>
+
+              <!-- Decorative sea waves -->
+              <g stroke="#9DB7C4" fill="none" stroke-width="1.2" opacity="0.65">
+                <path d="M90 150 Q110 142 130 150 T170 150" />
+                <path d="M105 168 Q125 160 145 168 T185 168" />
+                <path d="M590 670 Q615 660 640 670 T690 670" />
+                <path d="M610 692 Q635 682 660 692 T710 692" />
+              </g>
+
+              <!-- Compass -->
+              <g transform="translate(690, 105)" opacity="0.78">
+                <circle cx="0" cy="0" r="34" fill="#FFFDF8" stroke="#264653" stroke-width="1.5" stroke-dasharray="3 2" />
+                <polygon points="0,-26 6,-4 0,0 -6,-4" fill="#D94E34" />
+                <polygon points="0,26 6,4 0,0 -6,4" fill="#264653" />
+                <text x="0" y="-38" text-anchor="middle" font-size="12" font-weight="bold" fill="#264653">北</text>
+              </g>
+
+              <!-- Administrative Region Guides -->
+              <g stroke="#8FA39A" stroke-width="1.3" stroke-dasharray="6 5" fill="none" opacity="0.72">
+                <!-- Hokkaido -->
+                <rect x="445" y="55" width="275" height="225" rx="24" fill="#5A7D53" fill-opacity="0.04" />
+                <!-- Chubu / Hokuriku -->
+                <rect x="380" y="388" width="122" height="170" rx="20" fill="#8A6208" fill-opacity="0.05" />
+                <!-- Kanto / Fuji -->
+                <rect x="506" y="420" width="210" height="186" rx="22" fill="#D94E34" fill-opacity="0.04" />
+                <!-- Kansai / Osaka / Nara -->
+                <rect x="242" y="492" width="176" height="168" rx="22" fill="#C59B27" fill-opacity="0.05" />
+                <!-- Kyushu / Okinawa -->
+                <rect x="75" y="560" width="185" height="265" rx="24" fill="#264653" fill-opacity="0.04" />
+              </g>
+
+              <!-- Hand-drawn Islands Group -->
+              <g filter="url(#washiSketch)" stroke="#264653" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+                <path id="island-hokkaido" fill="url(#hokkaidoGrad)"
+                  d="M475 115 L525 88 L585 82 L645 95 L692 122 L678 152 L635 158 L658 192 L615 212 L565 196 L515 215 L482 185 L462 152 Z" />
+                <path id="island-honshu" fill="url(#landGrad)"
+                  d="M525 235 L558 265 L546 325 L568 385 L592 445 L622 492 L588 532 L532 545 L478 552 L425 568 L372 585 L322 572 L288 545 L318 518 L368 512 L418 498 L468 485 L498 442 L492 382 L505 315 Z" />
+                <path id="island-shikoku" fill="url(#landGrad)"
+                  d="M275 588 L335 582 L365 602 L342 628 L285 624 Z" />
+                <path id="island-kyushu" fill="url(#landGrad)"
+                  d="M145 588 L195 578 L235 608 L222 658 L188 708 L158 692 L165 648 L132 622 Z" />
+                <path id="island-okinawa" fill="url(#landGrad)"
+                  d="M118 765 L146 752 L162 768 L138 788 L114 782 Z" />
+              </g>
+
+              <!-- Region Labels -->
+              <g font-family="'Shippori Mincho', 'Noto Serif TC', serif" font-weight="800" fill="#264653" opacity="0.82">
+                <text x="582" y="74" font-size="15" text-anchor="middle">北海道地方</text>
+                <text x="438" y="406" font-size="13" text-anchor="middle">中部・北陸</text>
+                <text x="610" y="596" font-size="14" text-anchor="middle">關東・富士地區</text>
+                <text x="330" y="652" font-size="14" text-anchor="middle">關西・大阪・奈良</text>
+                <text x="168" y="736" font-size="13" text-anchor="middle">九州・沖繩</text>
+              </g>
+
+              <!-- Local Specialties Badges on Map -->
+              <g font-size="10.5" font-weight="700" fill="#3B4D54">
+                <g transform="translate(462, 118)">
+                  <rect x="-6" y="-12" width="112" height="19" rx="9.5" fill="#FFFDF8" fill-opacity="0.88" stroke="#D8CEBA" />
+                  <text x="4" y="1">🦀 帝王蟹・味噌拉麵</text>
+                </g>
+                <g transform="translate(555, 224)">
+                  <rect x="-6" y="-12" width="114" height="19" rx="9.5" fill="#FFFDF8" fill-opacity="0.88" stroke="#D8CEBA" />
+                  <text x="4" y="1">✨ 函館夜景・活烏賊</text>
+                </g>
+                <g transform="translate(302, 424)">
+                  <rect x="-6" y="-12" width="108" height="19" rx="9.5" fill="#FFFDF8" fill-opacity="0.88" stroke="#D8CEBA" />
+                  <text x="4" y="1">✨ 兼六園・金箔工藝</text>
+                </g>
+                <g transform="translate(590, 452)">
+                  <rect x="-6" y="-12" width="116" height="19" rx="9.5" fill="#FFFDF8" fill-opacity="0.88" stroke="#D8CEBA" />
+                  <text x="4" y="1">🍣 江戶前壽司・淺草</text>
+                </g>
+                <g transform="translate(454, 562)">
+                  <rect x="-6" y="-12" width="112" height="19" rx="9.5" fill="#FFFDF8" fill-opacity="0.88" stroke="#D8CEBA" />
+                  <text x="4" y="1">🍖 味噌豬排・手羽先</text>
+                </g>
+                <g transform="translate(202, 528)">
+                  <rect x="-6" y="-12" width="108" height="19" rx="9.5" fill="#FFFDF8" fill-opacity="0.88" stroke="#D8CEBA" />
+                  <text x="4" y="1">🐙 章魚燒・關西腔</text>
+                </g>
+                <g transform="translate(318, 622)">
+                  <rect x="-6" y="-12" width="106" height="19" rx="9.5" fill="#FFFDF8" fill-opacity="0.88" stroke="#D8CEBA" />
+                  <text x="4" y="1">🦌 小鹿・柿葉壽司</text>
+                </g>
+                <g transform="translate(92, 566)">
+                  <rect x="-6" y="-12" width="112" height="19" rx="9.5" fill="#FFFDF8" fill-opacity="0.88" stroke="#D8CEBA" />
+                  <text x="4" y="1">🍜 博多豚骨・明太子</text>
+                </g>
+                <g transform="translate(158, 796)">
+                  <rect x="-6" y="-12" width="110" height="19" rx="9.5" fill="#FFFDF8" fill-opacity="0.88" stroke="#D8CEBA" />
+                  <text x="4" y="1">🌺 風獅爺・沖繩麵</text>
+                </g>
+              </g>
+
+              <!-- Airport Badges on Map -->
+              <g font-size="10" font-weight="800" fill="#182E38">
+                <g transform="translate(534, 152)">
+                  <rect x="0" y="-11" width="68" height="17" rx="8" fill="#E3F2FD" stroke="#264653" stroke-width="1.2" />
+                  <text x="34" y="1" text-anchor="middle">✈️ CTS 新千歲</text>
+                </g>
+                <g transform="translate(454, 212)">
+                  <rect x="0" y="-11" width="60" height="17" rx="8" fill="#E3F2FD" stroke="#264653" stroke-width="1.2" />
+                  <text x="30" y="1" text-anchor="middle">✈️ HKD 函館</text>
+                </g>
+                <g transform="translate(358, 464)">
+                  <rect x="0" y="-11" width="60" height="17" rx="8" fill="#E3F2FD" stroke="#264653" stroke-width="1.2" />
+                  <text x="30" y="1" text-anchor="middle">✈️ KMQ 小松</text>
+                </g>
+                <g transform="translate(490, 540)">
+                  <rect x="0" y="-11" width="66" height="17" rx="8" fill="#E3F2FD" stroke="#264653" stroke-width="1.2" />
+                  <text x="33" y="1" text-anchor="middle">✈️ NGO 中部</text>
+                </g>
+                <g transform="translate(612, 514)">
+                  <rect x="0" y="-11" width="66" height="17" rx="8" fill="#E3F2FD" stroke="#264653" stroke-width="1.2" />
+                  <text x="33" y="1" text-anchor="middle">✈️ NRT 成田</text>
+                </g>
+                <g transform="translate(274, 580)">
+                  <rect x="0" y="-11" width="64" height="17" rx="8" fill="#E3F2FD" stroke="#264653" stroke-width="1.2" />
+                  <text x="32" y="1" text-anchor="middle">✈️ KIX 關西</text>
+                </g>
+                <g transform="translate(182, 558)">
+                  <rect x="0" y="-11" width="64" height="17" rx="8" fill="#E3F2FD" stroke="#264653" stroke-width="1.2" />
+                  <text x="32" y="1" text-anchor="middle">✈️ FUK 福岡</text>
+                </g>
+                <g transform="translate(82, 744)">
+                  <rect x="0" y="-11" width="64" height="17" rx="8" fill="#E3F2FD" stroke="#264653" stroke-width="1.2" />
+                  <text x="32" y="1" text-anchor="middle">✈️ OKA 那霸</text>
+                </g>
+              </g>
+
+              <!-- Dynamic Map Pins Container -->
+              <g id="mapPinsLayer"></g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="map-legend">
+          <div class="legend-items">
+            <span class="legend-item"><span style="color:#D94E34; font-weight:900;">📍</span> 互動情境圖釘</span>
+            <span class="legend-item"><span style="color:#264653; font-weight:900;">✈️</span> 國際/國內機場</span>
+            <span class="legend-item"><span style="color:#C59B27; font-weight:900;">💮</span> 已獲御朱印</span>
+          </div>
+          <span id="activeSpotHint">目前選擇：札幌・雪國空港迎賓</span>
+        </div>
+      </section>
+
+      <!-- Right: Immersive Learning Studio -->
+      <aside class="studio-panel washi-card-frame">
+        <div class="spot-hero" id="spotHero">
+          <div class="spot-meta-row">
+            <span id="spotRegionBadge">北海道</span>
+            <span class="airport-tag" id="spotAirportBadge">✈️ 新千歲空港 CTS</span>
+            <span id="spotSpecialtyBadge">🦀 帝王蟹・味噌拉麵</span>
+          </div>
+          <div class="spot-title">
+            <span id="spotNameTitle">札幌・雪國空港迎賓</span>
+            <span class="goshuin-stamp" id="goshuinBadge">💮 未取得印章</span>
+          </div>
+          <p class="spot-desc" id="spotDesc"></p>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="studio-quick-bar">
+          <button class="btn btn-sm btn-indigo" id="btnSpotListening">🎧 本區聽音辨字</button>
+          <button class="btn btn-sm btn-gold" id="btnSpotScramble">🧩 本區句型重組</button>
+          <button class="btn btn-sm btn-matcha" id="btnClaimStamp">💮 領取御朱印</button>
+        </div>
+
+        <!-- JLPT N5-N1 Selector -->
+        <div class="jlpt-bar">
+          <span class="jlpt-label">JLPT 難度分級：</span>
+          <div class="jlpt-tabs" id="jlptTabs">
+            <button class="jlpt-btn active" data-level="N5">N5</button>
+            <button class="jlpt-btn" data-level="N4">N4</button>
+            <button class="jlpt-btn" data-level="N3">N3</button>
+            <button class="jlpt-btn" data-level="N2">N2</button>
+            <button class="jlpt-btn" data-level="N1">N1</button>
+          </div>
+        </div>
+
+        <!-- 4 Learning Mode Tabs -->
+        <div class="mode-tabs" id="modeTabs">
+          <button class="mode-tab active" data-mode="senses">🌸 五感體驗</button>
+          <button class="mode-tab" data-mode="vocab">📖 詞彙</button>
+          <button class="mode-tab" data-mode="grammar">🧩 文法</button>
+          <button class="mode-tab" data-mode="dialogue">💬 會話</button>
+        </div>
+
+        <!-- Dynamic Learning Content Area -->
+        <div id="learningContent"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Modal 1: Japanese Voice & Speech Preferences -->
+  <div class="modal-backdrop" id="voiceModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">🎙️ 日語語音聲優與朗讀偏好設定</h3>
+        <button class="close-btn" data-close="voiceModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="setting-row">
+        <label><span>日語聲優引擎（ja-JP）</span><span id="voiceCountLabel">偵測中...</span></label>
+        <select id="voiceSelect"></select>
+      </div>
+      <div class="setting-row">
+        <label><span>自然朗讀語速</span><span id="rateValueLabel">0.92x</span></label>
+        <input type="range" id="rateSlider" min="0.6" max="1.3" step="0.04" value="0.92" />
+      </div>
+      <div class="setting-row">
+        <label><span>語音音調（Pitch）</span><span id="pitchValueLabel">1.00</span></label>
+        <input type="range" id="pitchSlider" min="0.8" max="1.2" step="0.02" value="1.00" />
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px;">
+        <button class="btn btn-primary" id="btnTestVoice">🔊 試聽日語發音（こんにちは、旅を始めましょう）</button>
+        <button class="btn btn-outline" id="btnResetVoice">重設預設值</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Microphone Speaking Pronunciation Challenge -->
+  <div class="modal-backdrop" id="speakModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">🎤 日語開口跟讀挑戰（ja-JP 即時評分）</h3>
+        <button class="close-btn" data-close="speakModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="speak-target-box">
+        <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:4px;">請聆聽示範後開口朗讀：</div>
+        <div class="speak-jp-big" id="speakTargetJp">空港</div>
+        <div style="font-size:0.88rem; color:var(--torii-red); font-weight:700; margin-top:2px;" id="speakTargetKana">くうこう</div>
+        <div style="font-size:0.84rem; color:var(--text-muted); margin-top:4px;" id="speakTargetZh">機場</div>
+        <div style="display:flex; justify-content:center; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <button class="btn btn-sm btn-indigo" id="btnSpeakDemoNormal">🔊 正常語速</button>
+          <button class="btn btn-sm btn-matcha" id="btnSpeakDemoSlow">🐢 慢速跟讀 (0.7x)</button>
+        </div>
+      </div>
+
+      <div style="text-align:center;">
+        <button class="mic-pulse-btn" id="btnMicRecord" title="點擊開始日語錄音" aria-label="開始錄音">🎤</button>
+        <div id="micStatusText" style="font-size:0.84rem; font-weight:700; color:var(--indigo-ink);">點擊麥克風開始開口說日語</div>
+      </div>
+
+      <div id="speakResultBox" style="display:none; margin-top:14px; background:#fff; border:1.5px solid var(--washi-border); border-radius:var(--radius-md); padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong style="color:var(--indigo-ink);">發音準確度評分</strong>
+          <span id="speakScoreBadge" class="pill-badge xp">0%</span>
+        </div>
+        <div style="font-size:0.82rem; color:var(--text-muted);">辨識結果：<span id="speakRecognizedText" style="font-weight:700; color:var(--indigo-ink);">—</span></div>
+        <div style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">逐字比對：<span id="speakDiffView"></span></div>
+        <div id="speakFeedbackNote" style="font-size:0.82rem; margin-top:8px; font-weight:700;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Listening Quiz Game (Standard + Timed Challenge) -->
+  <div class="modal-backdrop" id="listeningModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">🎧 日語聽音辨字挑戰</h3>
+        <button class="close-btn" data-close="listeningModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div id="quizSetupArea">
+        <p style="font-size:0.86rem; color:var(--text-muted); margin-top:0;">
+          聆聽純正日語單字，選出正確詞彙！可選擇標準 5 題練習，或挑戰「⚡ 60 秒計時極速模式」衝刺連擊高分。
+        </p>
+        <div id="quizBestTimedLabel" style="font-size:0.82rem; font-weight:700; color:#8A6208; margin-bottom:10px;"></div>
+        <div class="setting-row">
+          <label>挑戰模式</label>
+          <select id="quizModeSelect">
+            <option value="STANDARD">🎯 標準練習模式（5 題不限時）</option>
+            <option value="TIMED">⚡ 計時挑戰模式（60 秒極速連擊）</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>出題範圍</label>
+          <select id="quizScopeSelect">
+            <option value="CURRENT">目前選擇地區（推薦）</option>
+            <option value="ALL">日本全 11 大地區綜合出題</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>JLPT 程度篩選</label>
+          <select id="quizLevelSelect">
+            <option value="ALL">全等級（N5–N1 混合）</option>
+            <option value="N5">N5 入門</option>
+            <option value="N4">N4 基礎</option>
+            <option value="N3">N3 進階</option>
+            <option value="N2">N2 流利</option>
+            <option value="N1">N1 母語級</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" style="width:100%;" id="btnStartQuiz">🚀 開始聽音辨字挑戰</button>
+      </div>
+
+      <div id="quizPlayArea" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px; font-size:0.84rem; font-weight:700;">
+          <span id="quizProgressLabel">第 1 / 5 題</span>
+          <span class="pill-badge timer" id="quizTimerBadge" style="display:none;">⏱️ 60s</span>
+          <span style="color:var(--torii-red);" id="quizComboLabel">🔥 0 Combo</span>
+          <span style="color:#8A6208;" id="quizScoreLabel">得分：0</span>
+        </div>
+
+        <div class="timer-bar-wrap" id="quizTimerBarWrap" style="display:none;">
+          <div class="timer-bar-fill" id="quizTimerBarFill"></div>
+        </div>
+
+        <div style="background:var(--washi-bg); border:1.5px solid var(--washi-border); border-radius:var(--radius-md); padding:14px; text-align:center; margin-bottom:12px;">
+          <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:8px;">仔細聽日語發音，選出正確詞彙：</div>
+          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-indigo btn-sm" id="btnQuizReplayNormal">🔊 再聽一次</button>
+            <button class="btn btn-matcha btn-sm" id="btnQuizReplaySlow">🐢 慢速 (0.7x)</button>
+          </div>
+        </div>
+
+        <div id="quizOptionsContainer"></div>
+        <div id="quizQuestionFeedback" style="display:none; padding:10px 12px; border-radius:var(--radius-sm); font-size:0.84rem; margin-top:8px;"></div>
+        <div style="margin-top:12px; text-align:right;">
+          <button class="btn btn-indigo btn-sm" id="btnNextQuizQuestion" style="display:none;">下一題 →</button>
+        </div>
+      </div>
+
+      <div id="quizSummaryArea" style="display:none; text-align:center; padding:10px 0;">
+        <div style="font-size:2.2rem; margin-bottom:6px;">🎉</div>
+        <h4 style="margin:0 0 6px; font-family:'Shippori Mincho', serif; color:var(--indigo-ink); font-size:1.2rem;">聽音辨字回合完成！</h4>
+        <p id="quizSummaryText" style="font-size:0.88rem; color:var(--text-main); line-height:1.55;"></p>
+        <div style="display:flex; justify-content:center; gap:8px; margin-top:14px; flex-wrap:wrap;">
+          <button class="btn btn-primary" id="btnPlayQuizAgain">再玩一局</button>
+          <button class="btn btn-outline" data-close="listeningModal">關閉</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Grammar Sentence Scramble Game -->
+  <div class="modal-backdrop" id="scrambleModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">🧩 日語文法句型重組小遊戲</h3>
+        <button class="close-btn" data-close="scrambleModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div id="scrambleSetupArea">
+        <p style="font-size:0.86rem; color:var(--text-muted); margin-top:0;">
+          依據中文語意與 JLPT 文法提示，點擊打亂的日語語塊排出正確語序！每題答對可獲得 +20 XP 並自動播放日語示範。
+        </p>
+        <div class="setting-row">
+          <label>出題範圍</label>
+          <select id="scrambleScopeSelect">
+            <option value="CURRENT">目前選擇地區</option>
+            <option value="ALL">日本全 11 大地區綜合出題</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>JLPT 程度篩選</label>
+          <select id="scrambleLevelSelect">
+            <option value="ALL">全等級（N5–N1 混合）</option>
+            <option value="N5">N5 入門</option>
+            <option value="N4">N4 基礎</option>
+            <option value="N3">N3 進階</option>
+            <option value="N2">N2 流利</option>
+            <option value="N1">N1 母語級</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" style="width:100%;" id="btnStartScramble">🧩 開始 5 題句型重組</button>
+      </div>
+
+      <div id="scramblePlayArea" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:0.84rem; font-weight:700;">
+          <span id="scrambleProgressLabel">第 1 / 5 題</span>
+          <span style="color:#8A6208;" id="scrambleScoreLabel">得分：0</span>
+        </div>
+
+        <div style="background:var(--washi-bg); border:1.5px solid var(--washi-border); border-radius:var(--radius-md); padding:12px 14px; margin-bottom:12px;">
+          <div id="scrambleMetaLabel" style="font-size:0.78rem; font-weight:800; color:var(--torii-red); margin-bottom:4px;"></div>
+          <div id="scrambleZhPrompt" style="font-size:1rem; font-weight:800; color:var(--indigo-ink); margin-bottom:4px;"></div>
+          <div id="scrambleHintNote" style="font-size:0.78rem; color:var(--text-muted);"></div>
+        </div>
+
+        <div style="font-size:0.78rem; font-weight:700; color:var(--indigo-ink); margin-bottom:6px;">您的重組句子（點擊語塊可退回）：</div>
+        <div class="scramble-answer-zone" id="scrambleAnswerZone"></div>
+
+        <div style="font-size:0.78rem; font-weight:700; color:var(--indigo-ink); margin-bottom:6px;">語塊候選區：</div>
+        <div class="scramble-pool" id="scramblePoolZone"></div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-outline" id="btnClearScramble">↺ 清除重排</button>
+            <button class="btn btn-sm btn-matcha" id="btnScrambleListenHint">🐢 聽語音提示</button>
+          </div>
+          <button class="btn btn-sm btn-primary" id="btnCheckScramble">✓ 送出檢查</button>
+        </div>
+
+        <div id="scrambleFeedback" style="display:none; padding:10px 12px; border-radius:var(--radius-sm); font-size:0.84rem; margin-top:10px;"></div>
+        <div style="margin-top:10px; text-align:right;">
+          <button class="btn btn-indigo btn-sm" id="btnNextScramble" style="display:none;">下一題 →</button>
+        </div>
+      </div>
+
+      <div id="scrambleSummaryArea" style="display:none; text-align:center; padding:10px 0;">
+        <div style="font-size:2.2rem; margin-bottom:6px;">🏆</div>
+        <h4 style="margin:0 0 6px; font-family:'Shippori Mincho', serif; color:var(--indigo-ink); font-size:1.2rem;">句型重組挑戰完成！</h4>
+        <p id="scrambleSummaryText" style="font-size:0.88rem; color:var(--text-main);"></p>
+        <div style="display:flex; justify-content:center; gap:8px; margin-top:14px; flex-wrap:wrap;">
+          <button class="btn btn-primary" id="btnPlayScrambleAgain">再玩一局</button>
+          <button class="btn btn-outline" data-close="scrambleModal">關閉</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: Favorites & Weak Words Review Notebook + JSON Backup -->
+  <div class="modal-backdrop" id="notebookModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">📖 單字收藏與錯題複習本</h3>
+        <button class="close-btn" data-close="notebookModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="notebook-toolbar">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="region-chip active" data-nbfilter="ALL">全部收錄</button>
+          <button class="region-chip" data-nbfilter="WEAK">⚠️ 待加強／錯題</button>
+          <button class="region-chip" data-nbfilter="STAR">⭐ 已收藏</button>
+        </div>
+        <div class="notebook-backup-actions">
+          <button class="btn btn-sm btn-outline" id="btnExportBackup" title="匯出 JSON 備份">⬇️ 匯出 JSON</button>
+          <button class="btn btn-sm btn-matcha" id="btnImportBackup" title="匯入 JSON 備份">⬆️ 匯入還原</button>
+          <input type="file" id="backupFileInput" accept="application/json,.json" style="display:none;" />
+        </div>
+      </div>
+
+      <div id="notebookListContainer"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastEl" role="status" aria-live="polite"></div>
+
+  <!-- Modular App Entrypoint -->
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
