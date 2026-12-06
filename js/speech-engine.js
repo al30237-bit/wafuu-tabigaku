@@ -6,7 +6,77 @@
 let jaVoices = [];
 let audioCtx = null;
 let recognitionInstance = null;
-let voicePrefsGetter = () => ({ voiceName: "", rate: 0.92, pitch: 1.0 });
+let voicePrefsGetter = () => ({ preset: "female_guide", voiceURI: "", voiceName: "", rate: 0.94, pitch: 1.06 });
+
+const MALE_VOICE_RE = /(keita|ichiro|hattori|otoya|daichi|naoki|takumi|male|男)/i;
+const FEMALE_VOICE_RE = /(nanami|haruka|ayumi|sayaka|kyoko|o-ren|shiori|mayu|mizuki|female|女|google 日本語)/i;
+
+export const VOICE_PRESETS = {
+  female_guide: {
+    label: "🌸 溫柔女聲導覽",
+    gender: "female",
+    rate: 0.94,
+    pitch: 1.08,
+    fallbackPitch: 1.08
+  },
+  male_narrator: {
+    label: "🎙️ 沉穩男聲播報",
+    gender: "male",
+    rate: 0.88,
+    pitch: 0.96,
+    fallbackPitch: 0.72
+  },
+  teacher_clear: {
+    label: "🐢 清晰慢速老師",
+    gender: "female",
+    rate: 0.76,
+    pitch: 1.0,
+    fallbackPitch: 1.0
+  }
+};
+
+function detectVoiceGender(voice) {
+  const name = voice?.name || "";
+  if (MALE_VOICE_RE.test(name)) return "male";
+  if (FEMALE_VOICE_RE.test(name)) return "female";
+  return "neutral";
+}
+
+function getVoiceId(voice) {
+  return voice?.voiceURI || voice?.name || "";
+}
+
+function formatVoiceLabel(voice) {
+  const gender = detectVoiceGender(voice);
+  const genderTag = gender === "male" ? "👨 男聲" : gender === "female" ? "👩 女聲" : "🎙️ 標準";
+  const sourceTag = voice.localService ? "本機" : "雲端";
+  return `${voice.name}｜${genderTag}・${sourceTag}`;
+}
+
+export function getVoiceInventorySummary() {
+  const hasMale = jaVoices.some(v => detectVoiceGender(v) === "male");
+  const hasFemale = jaVoices.some(v => detectVoiceGender(v) === "female");
+  return { total: jaVoices.length, hasMale, hasFemale };
+}
+
+export function resolveVoiceForPreset(presetKey) {
+  if (jaVoices.length === 0) refreshJapaneseVoices();
+  const preset = VOICE_PRESETS[presetKey];
+  if (!preset) return null;
+
+  const matchingGender = jaVoices.find(v => detectVoiceGender(v) === preset.gender);
+  const chosen = matchingGender || jaVoices[0] || null;
+  const isTrueGenderMatch = Boolean(matchingGender);
+
+  return {
+    voice: chosen,
+    voiceURI: chosen ? getVoiceId(chosen) : "",
+    voiceName: chosen ? chosen.name : "",
+    rate: preset.rate,
+    pitch: isTrueGenderMatch ? preset.pitch : preset.fallbackPitch,
+    isCalibratedFallback: !isTrueGenderMatch && preset.gender === "male"
+  };
+}
 
 function escapeHtml(str) {
   return String(str || "")
@@ -44,25 +114,38 @@ export function unlockAudioOnFirstGesture() {
 }
 
 /**
- * 篩選並排序高品質 ja-JP 聲優列表
+ * 篩選、去重並排序高品質 ja-JP 聲優列表
  */
-export function refreshJapaneseVoices(selectEl = null, countLabelEl = null) {
+export function refreshJapaneseVoices(selectEl = null, countLabelEl = null, hintEl = null) {
   if (!("speechSynthesis" in window)) return [];
   const all = window.speechSynthesis.getVoices() || [];
   const filtered = all.filter(v => /^ja([_-]|$)/i.test(v.lang));
 
-  // 優先將自然度較高的日語聲優排前面（iOS Kyoko/O-Ren、Chrome Google 日本語等）
+  // 去除重複的 voiceURI 或同名稱重複項目
+  const dedupedMap = new Map();
+  filtered.forEach(v => {
+    const uriKey = (v.voiceURI || v.name || "").trim().toLowerCase();
+    const nameKey = (v.name || "").trim().toLowerCase();
+    const key = uriKey || nameKey;
+    if (!dedupedMap.has(key)) {
+      dedupedMap.set(key, v);
+    }
+  });
+
   const priorityScore = v => {
     const n = (v.name || "").toLowerCase();
-    if (n.includes("kyoko") || n.includes("o-ren") || n.includes("google 日本語")) return 3;
-    if (n.includes("hattori") || n.includes("nanami") || n.includes("keita")) return 2;
+    if (n.includes("nanami") || n.includes("keita") || n.includes("kyoko") || n.includes("otoya")) return 4;
+    if (n.includes("o-ren") || n.includes("hattori") || n.includes("ichiro") || n.includes("haruka")) return 3;
+    if (n.includes("google 日本語")) return 2;
     if (v.localService) return 1;
     return 0;
   };
-  jaVoices = [...filtered].sort((a, b) => priorityScore(b) - priorityScore(a));
+
+  jaVoices = Array.from(dedupedMap.values()).sort((a, b) => priorityScore(b) - priorityScore(a));
 
   if (selectEl) {
     const prefs = voicePrefsGetter();
+    const activeId = prefs.voiceURI || prefs.voiceName || "";
     selectEl.innerHTML = "";
     if (jaVoices.length === 0) {
       const opt = document.createElement("option");
@@ -72,26 +155,39 @@ export function refreshJapaneseVoices(selectEl = null, countLabelEl = null) {
       if (countLabelEl) countLabelEl.textContent = "自動偵測 ja-JP";
     } else {
       jaVoices.forEach(v => {
+        const vid = getVoiceId(v);
         const opt = document.createElement("option");
-        opt.value = v.name;
-        opt.textContent = `${v.name} (${v.lang})`;
-        if (v.name === prefs.voiceName) opt.selected = true;
+        opt.value = vid;
+        opt.textContent = formatVoiceLabel(v);
+        if (vid === activeId || v.name === prefs.voiceName) opt.selected = true;
         selectEl.appendChild(opt);
       });
-      if (countLabelEl) countLabelEl.textContent = `${jaVoices.length} 位日語聲優`;
+      if (countLabelEl) countLabelEl.textContent = `${jaVoices.length} 組去重日語引擎`;
     }
   }
+
+  if (hintEl) {
+    const { total, hasMale, hasFemale } = getVoiceInventorySummary();
+    if (total === 0) {
+      hintEl.textContent = "💡 裝置尚未回報獨立語音清單，將使用系統預設 ja-JP 並套用角色音調校正。";
+    } else if (hasMale && hasFemale) {
+      hintEl.textContent = "✅ 已偵測到獨立日語男聲與女聲引擎，切換上方角色即可使用不同原聲聲優！";
+    } else {
+      hintEl.textContent = "💡 偵測到您的系統目前僅安裝女聲日語語音包（或兩者為同聲線）；已為「🎙️ 沉穩男聲」自動啟用音調與語速校正，切換角色即可明顯區分！";
+    }
+  }
+
   return jaVoices;
 }
 
-export function initVoiceListeners(selectEl, countLabelEl) {
+export function initVoiceListeners(selectEl, countLabelEl, hintEl = null) {
   if (!("speechSynthesis" in window)) return;
-  refreshJapaneseVoices(selectEl, countLabelEl);
-  window.speechSynthesis.onvoiceschanged = () => refreshJapaneseVoices(selectEl, countLabelEl);
+  refreshJapaneseVoices(selectEl, countLabelEl, hintEl);
+  window.speechSynthesis.onvoiceschanged = () => refreshJapaneseVoices(selectEl, countLabelEl, hintEl);
   // iOS Safari 有時不會立即觸發 voiceschanged，做一次延遲補抓
   setTimeout(() => {
     if (jaVoices.length === 0) {
-      refreshJapaneseVoices(selectEl, countLabelEl);
+      refreshJapaneseVoices(selectEl, countLabelEl, hintEl);
     }
   }, 450);
 }
@@ -124,14 +220,35 @@ export function speakJapanese(text, rateOverride = null, onUnavailable = null) {
 
   const prefs = voicePrefsGetter();
   const utter = new SpeechSynthesisUtterance(String(text));
-  utter.lang = "ja-JP";
-  utter.rate = rateOverride !== null ? rateOverride : (Number(prefs.rate) || 0.92);
-  utter.pitch = Number(prefs.pitch) || 1.0;
 
   if (jaVoices.length === 0) {
     refreshJapaneseVoices();
   }
-  const chosen = jaVoices.find(v => v.name === prefs.voiceName) || jaVoices[0];
+
+  let chosen = null;
+  let effectiveRate = Number(prefs.rate) || 0.92;
+  let effectivePitch = Number(prefs.pitch) || 1.0;
+
+  if (prefs.preset && prefs.preset !== "custom" && VOICE_PRESETS[prefs.preset]) {
+    const resolved = resolveVoiceForPreset(prefs.preset);
+    if (resolved) {
+      chosen = resolved.voice;
+      effectiveRate = resolved.rate;
+      effectivePitch = resolved.pitch;
+    }
+  } else {
+    const activeId = prefs.voiceURI || prefs.voiceName || "";
+    chosen =
+      jaVoices.find(v => getVoiceId(v) === activeId) ||
+      jaVoices.find(v => v.name === prefs.voiceName) ||
+      jaVoices[0] ||
+      null;
+  }
+
+  utter.lang = chosen?.lang || "ja-JP";
+  utter.rate = rateOverride !== null ? rateOverride : effectiveRate;
+  utter.pitch = Math.max(0.5, Math.min(1.5, effectivePitch));
+
   if (chosen) {
     utter.voice = chosen;
   }

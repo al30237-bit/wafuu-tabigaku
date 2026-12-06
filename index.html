@@ -299,16 +299,28 @@
         <button class="close-btn" data-close="voiceModal" aria-label="關閉">✕</button>
       </div>
       <div class="setting-row">
-        <label><span>日語聲優引擎（ja-JP）</span><span id="voiceCountLabel">偵測中...</span></label>
+        <label><span>聲優角色（自動男女聲線校正）</span><span>一鍵切換</span></label>
+        <select id="voicePresetSelect">
+          <option value="female_guide">🌸 溫柔女聲導覽（清晰自然）</option>
+          <option value="male_narrator">🎙️ 沉穩男聲播報（低沉穩重）</option>
+          <option value="teacher_clear">🐢 清晰慢速老師（適合跟讀）</option>
+          <option value="custom">⚙️ 手動自訂引擎與滑桿</option>
+        </select>
+      </div>
+      <div id="voiceCalibrationHint" style="font-size:0.78rem; color:var(--text-muted); background:var(--washi-bg); border:1px solid var(--washi-border); border-radius:10px; padding:8px 10px; margin-bottom:14px; line-height:1.45;">
+        偵測裝置日語語音包中…
+      </div>
+      <div class="setting-row">
+        <label><span>底層日語語音引擎（ja-JP）</span><span id="voiceCountLabel">偵測中...</span></label>
         <select id="voiceSelect"></select>
       </div>
       <div class="setting-row">
-        <label><span>自然朗讀語速</span><span id="rateValueLabel">0.92x</span></label>
-        <input type="range" id="rateSlider" min="0.6" max="1.3" step="0.04" value="0.92" />
+        <label><span>自然朗讀語速</span><span id="rateValueLabel">0.94x</span></label>
+        <input type="range" id="rateSlider" min="0.6" max="1.3" step="0.02" value="0.94" />
       </div>
       <div class="setting-row">
-        <label><span>語音音調（Pitch）</span><span id="pitchValueLabel">1.00</span></label>
-        <input type="range" id="pitchSlider" min="0.8" max="1.2" step="0.02" value="1.00" />
+        <label><span>語音音調（Pitch）</span><span id="pitchValueLabel">1.08</span></label>
+        <input type="range" id="pitchSlider" min="0.65" max="1.35" step="0.02" value="1.08" />
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px;">
         <button class="btn btn-primary" id="btnTestVoice">🔊 試聽日語發音（こんにちは、旅を始めましょう）</button>

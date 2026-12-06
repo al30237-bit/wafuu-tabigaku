@@ -8,6 +8,7 @@ import {
   unlockAudioOnFirstGesture,
   initVoiceListeners,
   refreshJapaneseVoices,
+  resolveVoiceForPreset,
   speakJapanese,
   speakSlow,
   playAmbientSound,
@@ -32,9 +33,11 @@ const defaultState = {
   stars: [],
   weak: [],
   voice: {
+    preset: "female_guide",
+    voiceURI: "",
     voiceName: "",
-    rate: 0.92,
-    pitch: 1.0
+    rate: 0.94,
+    pitch: 1.08
   }
 };
 
@@ -769,31 +772,62 @@ function bindCoreEvents() {
   });
 
   // Voice Settings Modal
+  const voicePresetSelect = document.getElementById("voicePresetSelect");
   const voiceSelect = document.getElementById("voiceSelect");
   const voiceCountLabel = document.getElementById("voiceCountLabel");
+  const voiceHintEl = document.getElementById("voiceCalibrationHint");
 
-  document.getElementById("btnOpenVoice").addEventListener("click", () => {
-    refreshJapaneseVoices(voiceSelect, voiceCountLabel);
+  const syncVoiceModalControls = () => {
+    if (voicePresetSelect) voicePresetSelect.value = state.voice.preset || "female_guide";
     document.getElementById("rateSlider").value = state.voice.rate;
     document.getElementById("pitchSlider").value = state.voice.pitch;
     document.getElementById("rateValueLabel").textContent = `${Number(state.voice.rate).toFixed(2)}x`;
     document.getElementById("pitchValueLabel").textContent = Number(state.voice.pitch).toFixed(2);
+    refreshJapaneseVoices(voiceSelect, voiceCountLabel, voiceHintEl);
+  };
+
+  document.getElementById("btnOpenVoice").addEventListener("click", () => {
+    syncVoiceModalControls();
     openModalById("voiceModal");
   });
 
+  voicePresetSelect.addEventListener("change", e => {
+    const presetKey = e.target.value;
+    state.voice.preset = presetKey;
+    if (presetKey !== "custom") {
+      const resolved = resolveVoiceForPreset(presetKey);
+      if (resolved) {
+        state.voice.voiceURI = resolved.voiceURI;
+        state.voice.voiceName = resolved.voiceName;
+        state.voice.rate = resolved.rate;
+        state.voice.pitch = resolved.pitch;
+      }
+    }
+    saveState();
+    syncVoiceModalControls();
+    speakJapanese("こんにちは、和風旅学へようこそ！", null, showToast);
+  });
+
   voiceSelect.addEventListener("change", e => {
-    state.voice.voiceName = e.target.value;
+    state.voice.preset = "custom";
+    state.voice.voiceURI = e.target.value;
+    state.voice.voiceName = e.target.selectedOptions?.[0]?.textContent?.split("｜")[0] || e.target.value;
+    if (voicePresetSelect) voicePresetSelect.value = "custom";
     saveState();
   });
 
   document.getElementById("rateSlider").addEventListener("input", e => {
+    state.voice.preset = "custom";
     state.voice.rate = parseFloat(e.target.value);
+    if (voicePresetSelect) voicePresetSelect.value = "custom";
     document.getElementById("rateValueLabel").textContent = `${state.voice.rate.toFixed(2)}x`;
     saveState();
   });
 
   document.getElementById("pitchSlider").addEventListener("input", e => {
+    state.voice.preset = "custom";
     state.voice.pitch = parseFloat(e.target.value);
+    if (voicePresetSelect) voicePresetSelect.value = "custom";
     document.getElementById("pitchValueLabel").textContent = state.voice.pitch.toFixed(2);
     saveState();
   });
@@ -803,14 +837,17 @@ function bindCoreEvents() {
   });
 
   document.getElementById("btnResetVoice").addEventListener("click", () => {
-    state.voice = { voiceName: "", rate: 0.92, pitch: 1.0 };
-    document.getElementById("rateSlider").value = 0.92;
-    document.getElementById("pitchSlider").value = 1.0;
-    document.getElementById("rateValueLabel").textContent = "0.92x";
-    document.getElementById("pitchValueLabel").textContent = "1.00";
+    const resolved = resolveVoiceForPreset("female_guide");
+    state.voice = {
+      preset: "female_guide",
+      voiceURI: resolved?.voiceURI || "",
+      voiceName: resolved?.voiceName || "",
+      rate: resolved?.rate ?? 0.94,
+      pitch: resolved?.pitch ?? 1.08
+    };
     saveState();
-    refreshJapaneseVoices(voiceSelect, voiceCountLabel);
-    showToast("已重設為預設日語語音設定");
+    syncVoiceModalControls();
+    showToast("已重設為預設女聲導覽設定");
   });
 
   // Speaking Modal buttons
@@ -864,7 +901,8 @@ document.addEventListener("DOMContentLoaded", () => {
   unlockAudioOnFirstGesture();
   initVoiceListeners(
     document.getElementById("voiceSelect"),
-    document.getElementById("voiceCountLabel")
+    document.getElementById("voiceCountLabel"),
+    document.getElementById("voiceCalibrationHint")
   );
 
   gamesController = createGamesAndReviewController({
