@@ -19,6 +19,8 @@ import {
 } from "./speech-engine.js";
 import { createGamesAndReviewController } from "./games-review.js";
 import { createInteractiveGlobe } from "./globe-3d.js";
+import { createCesiumGlobeController } from "./cesium-globe.js";
+import { createJapaneseDiorama } from "./diorama-3d.js";
 import { createKanaAndTravelController } from "./kana-travel.js";
 
 const STORAGE_KEY = "wafuu_tabigaku_v2";
@@ -66,6 +68,9 @@ let state = loadState();
 let activeSpeakItem = { jp: "", kana: "", zh: "", vocabKey: "" };
 let gamesController = null;
 let globeController = null;
+let cesiumController = null;
+let cesiumActive = false;
+let dioramaController = null;
 let kanaTravelController = null;
 let currentStageView = "globe";
 
@@ -746,6 +751,12 @@ function activateSpotById(spotId, syncGlobe = true) {
   if (syncGlobe && globeController) {
     globeController.focusSpot(spot.id);
   }
+  if (cesiumActive && cesiumController) {
+    cesiumController.flyToSpot(spot.id);
+  }
+  if (dioramaController) {
+    dioramaController.refreshSpot();
+  }
   if (current3dTheme !== spot.seasonKey) {
     buildParticles(spot.seasonKey);
   }
@@ -756,14 +767,19 @@ function activateSpotById(spotId, syncGlobe = true) {
 function setStageView(view) {
   currentStageView = view;
   const globeStage = document.getElementById("globeStage");
+  const dioramaStage = document.getElementById("dioramaStage");
   const mapStage = document.getElementById("mapStage");
   document.querySelectorAll("#stageViewSwitcher .stage-switch-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.stage === view);
   });
   if (globeStage) globeStage.style.display = view === "globe" ? "block" : "none";
+  if (dioramaStage) dioramaStage.style.display = view === "diorama" ? "block" : "none";
   if (mapStage) mapStage.style.display = view === "map" ? "block" : "none";
   if (globeController) {
-    globeController.setVisible(view === "globe");
+    globeController.setVisible(view === "globe" && !cesiumActive);
+  }
+  if (dioramaController) {
+    dioramaController.setVisible(view === "diorama");
   }
 }
 
@@ -790,6 +806,57 @@ function bindCoreEvents() {
   document.getElementById("btnGlobeCinemaFx")?.addEventListener("click", e => {
     const on = globeController?.toggleCinemaFx();
     e.currentTarget.classList.toggle("active", Boolean(on));
+  });
+
+  document.getElementById("btnDioramaReset")?.addEventListener("click", () => {
+    dioramaController?.resetPanorama();
+  });
+
+  document.getElementById("btnDioramaMotion")?.addEventListener("click", e => {
+    const running = dioramaController?.toggleMotion();
+    e.currentTarget.classList.toggle("active", Boolean(running));
+    e.currentTarget.textContent = running ? "🚅 運轉中" : "⏸️ 已暫停";
+  });
+
+  document.getElementById("btnDioramaNight")?.addEventListener("click", e => {
+    const isNight = dioramaController?.toggleNightMode();
+    e.currentTarget.classList.toggle("active", Boolean(isNight));
+    e.currentTarget.textContent = isNight ? "☀️ 日間光線" : "🌙 夜景燈光";
+  });
+
+  document.getElementById("btnGlobeCesium")?.addEventListener("click", async e => {
+    const btn = e.currentTarget;
+    const cesiumContainer = document.getElementById("cesiumContainer");
+    const globeCanvas = document.getElementById("globeCanvas");
+    const labelsLayer = document.getElementById("globeLabelsLayer");
+
+    if (!cesiumActive) {
+      btn.disabled = true;
+      btn.textContent = "載入衛星中…";
+      if (cesiumContainer) cesiumContainer.style.display = "block";
+      const ok = await cesiumController?.ensureInit();
+      btn.disabled = false;
+      if (ok) {
+        cesiumActive = true;
+        btn.classList.add("active");
+        btn.textContent = "返回黃銅地球儀";
+        if (globeCanvas) globeCanvas.style.visibility = "hidden";
+        if (labelsLayer) labelsLayer.style.display = "none";
+        globeController?.setVisible(false);
+        cesiumController?.resize();
+      } else {
+        if (cesiumContainer) cesiumContainer.style.display = "none";
+        btn.textContent = "Cesium 衛星";
+      }
+    } else {
+      cesiumActive = false;
+      btn.classList.remove("active");
+      btn.textContent = "Cesium 衛星";
+      if (cesiumContainer) cesiumContainer.style.display = "none";
+      if (globeCanvas) globeCanvas.style.visibility = "visible";
+      if (labelsLayer) labelsLayer.style.display = "block";
+      globeController?.setVisible(true);
+    }
   });
   document.querySelectorAll("#jlptTabs .jlpt-btn").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -991,6 +1058,24 @@ document.addEventListener("DOMContentLoaded", () => {
     getSelectedSpotId: () => state.selectedSpotId,
     getStamps: () => state.stamps,
     onSelectSpot: spotId => activateSpotById(spotId, false)
+  });
+
+  cesiumController = createCesiumGlobeController({
+    containerEl: document.getElementById("cesiumContainer"),
+    spots: JAPAN_SPOTS,
+    getSelectedSpotId: () => state.selectedSpotId,
+    onSelectSpot: spotId => activateSpotById(spotId, false),
+    showToast
+  });
+
+  dioramaController = createJapaneseDiorama({
+    containerEl: document.getElementById("dioramaStage"),
+    canvasEl: document.getElementById("dioramaCanvas"),
+    hudBoxEl: document.getElementById("dioramaHudBox"),
+    telemetryEl: document.getElementById("dioramaTelemetry"),
+    getCurrentSpot,
+    addXp,
+    showToast
   });
 
   if (!globeController) {

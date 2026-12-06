@@ -1374,6 +1374,23 @@ select {
   z-index: 15;
 }
 
+.cesium-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 18;
+  background: #04070D;
+}
+
+.cesium-layer .cesium-viewer,
+.cesium-layer .cesium-viewer-cesiumWidgetContainer,
+.cesium-layer .cesium-widget,
+.cesium-layer .cesium-widget canvas {
+  width: 100%;
+  height: 100%;
+}
+
 .globe-city-pill {
   position: absolute;
   top: 0;
@@ -1691,5 +1708,81 @@ select {
 
   .kana-main {
     font-size: 1rem;
+  }
+}
+
+/* ==========================================================================
+   3D Japanese Diorama Stage, Telemetry Strip & Interactive NPC HUD
+   ========================================================================== */
+.diorama-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 4.35;
+  min-height: 450px;
+  max-height: 680px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(226, 180, 90, 0.55);
+  background: #0F1A27;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 12px 30px rgba(10, 18, 30, 0.28);
+}
+
+#dioramaCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+#dioramaCanvas:active {
+  cursor: grabbing;
+}
+
+.diorama-telemetry-bar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(12, 18, 26, 0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(226, 180, 90, 0.45);
+  color: #E6EFF7;
+  font-size: 0.74rem;
+  pointer-events: none;
+}
+
+.diorama-telemetry-bar strong {
+  color: #F4D27A;
+}
+
+.diorama-hud-box {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 62px;
+  z-index: 22;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(15, 22, 32, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(244, 210, 122, 0.6);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-width: 768px) {
+  .diorama-stage {
+    min-height: 390px;
+    aspect-ratio: 4 / 4.6;
   }
 }

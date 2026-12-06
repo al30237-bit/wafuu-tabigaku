@@ -23,8 +23,9 @@
   <!-- Modular Washi Theme Stylesheet -->
   <link rel="stylesheet" href="./styles/washi-theme.css" />
 
-  <!-- Three.js for 3D seasonal particle immersion (cached by sw.js for offline use) -->
+  <!-- Three.js for 3D seasonal particles, NASA 4K Globe & 3D Diorama + Tone.js audio -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js" defer></script>
 </head>
 <body>
   <div class="washi-overlay"></div>
@@ -77,6 +78,7 @@
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <div class="stage-view-switcher" id="stageViewSwitcher">
               <button type="button" class="stage-switch-btn active" data-stage="globe">🌍 3D 地球儀</button>
+              <button type="button" class="stage-switch-btn" data-stage="diorama">🏮 3D 實景</button>
               <button type="button" class="stage-switch-btn" data-stage="map">🗺️ 手繪地圖</button>
             </div>
             <span class="pill-badge" id="currentSeasonBadge">❄️ 細雪・北國</span>
@@ -85,16 +87,34 @@
 
         <div class="region-filter-bar" id="regionFilterBar"></div>
 
-        <!-- 3D Armillary Globe Stage -->
+        <!-- 3D Armillary Globe Stage + CesiumJS High-Res Satellite Layer -->
         <div class="globe-stage" id="globeStage">
-          <div class="globe-clock-pill" id="globeClockBadge">春櫻・12:30 UTC+9</div>
-          <canvas id="globeCanvas" aria-label="3D 互動日本地球儀"></canvas>
+          <div class="globe-clock-pill" id="globeClockBadge">春分・12:30 UTC+8</div>
+          <canvas id="globeCanvas" aria-label="NASA 4K 3D 互動日本地球儀"></canvas>
           <div class="globe-labels-layer" id="globeLabelsLayer"></div>
+          <div class="cesium-layer" id="cesiumContainer" style="display:none;" aria-label="CesiumJS 高解析衛星地球"></div>
           <div class="globe-controls-dock">
             <button type="button" class="globe-pill-btn" id="btnGlobeFocusJapan">撥動地球</button>
             <button type="button" class="globe-pill-btn" id="btnGlobeSpaceMode">太空模式</button>
             <button type="button" class="globe-pill-btn active" id="btnGlobeAutoRotate">自轉</button>
             <button type="button" class="globe-pill-btn active" id="btnGlobeCinemaFx">電影特效</button>
+            <button type="button" class="globe-pill-btn" id="btnGlobeCesium">Cesium 衛星</button>
+          </div>
+        </div>
+
+        <!-- 3D Interactive Japanese Street & Station Diorama Stage -->
+        <div class="diorama-stage" id="dioramaStage" style="display:none;">
+          <div class="diorama-telemetry-bar" id="dioramaTelemetry">
+            <span>🚅 新幹線：<strong>240 km/h</strong></span>
+            <span>🎡 水車：<strong>18 RPM</strong></span>
+            <span>👆 點擊人物、列車、水車、推車或儀表板互動</span>
+          </div>
+          <canvas id="dioramaCanvas" aria-label="3D 擬真日本和風實景互動場景"></canvas>
+          <div class="diorama-hud-box" id="dioramaHudBox" style="display:none;"></div>
+          <div class="globe-controls-dock">
+            <button type="button" class="globe-pill-btn active" id="btnDioramaReset">🎥 回到全景</button>
+            <button type="button" class="globe-pill-btn active" id="btnDioramaMotion">🚅 運轉中</button>
+            <button type="button" class="globe-pill-btn" id="btnDioramaNight">🌙 夜景燈光</button>
           </div>
         </div>
 
