@@ -206,6 +206,7 @@ export function stopSpeaking() {
 // 句內難讀漢字／多音字／外來語 TTS 發音校正表（確保 ja-JP 引擎唸法 100% 準確）
 const TTS_READING_OVERRIDES = [
   ["防寒着", "ぼうかんぎ"],
+  ["行き交う", "いきかう"],
   ["金鯱", "きんしゃち"],
   ["芳ばしさ", "こうばしさ"],
   ["徽軫灯籠", "ことじとうろう"],
@@ -227,11 +228,13 @@ const TTS_READING_OVERRIDES = [
   ["串カツ", "くしかつ"],
   ["シークヮーサー", "シークワーサー"],
   ["ICカード", "アイシーカード"],
-  ["Wi-Fi", "ワイファイ"]
+  ["Wi-Fi", "ワイファイ"],
+  ["PM2.5", "ピーエムにーてんご"]
 ];
 
 export function calibrateJapaneseForTTS(text) {
-  let out = String(text || "");
+  // 若傳入含 {漢字|かな} 格式，直接抽出校正假名朗讀
+  let out = String(text || "").replace(/\{([^{}|]+)\|([^{}|]+)\}/g, "$2");
   for (const [src, reading] of TTS_READING_OVERRIDES) {
     if (out.includes(src)) {
       out = out.split(src).join(reading);

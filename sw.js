@@ -2,7 +2,7 @@
 // 和風旅學｜sw.js（Cache-First 離線快取策略，支援 GitHub Pages 子路徑）
 // ============================================================================
 
-const CACHE_NAME = "wafuu-tabigaku-v3.5.0";
+const CACHE_NAME = "wafuu-tabigaku-v4.1.0";
 
 const PRECACHE_ASSETS = [
   "./",
@@ -11,6 +11,9 @@ const PRECACHE_ASSETS = [
   "./styles/washi-theme.css",
   "./data/japan-spots.js",
   "./data/kana-travel.js",
+  "./data/daily-life.js",
+  "./js/ruby-utils.js",
+  "./js/learning-history.js",
   "./js/speech-engine.js",
   "./js/games-review.js",
   "./js/globe-3d.js",

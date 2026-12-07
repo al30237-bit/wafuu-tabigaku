@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#264653" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="和風旅學 N1-N5" />
@@ -58,11 +59,14 @@
         <span class="pill-badge xp" id="xpBadge">✨ 0 XP</span>
         <span class="pill-badge" id="stampBadge">印章 0/11</span>
         <button class="btn btn-primary btn-sm" id="btnOpenKana">あア 五十音</button>
+        <button class="btn btn-indigo btn-sm" id="btnOpenDaily">🏠 日常用語</button>
         <button class="btn btn-indigo btn-sm" id="btnOpenTravel">🧳 旅遊對話</button>
         <button class="btn btn-indigo btn-sm" id="btnOpenListening">🎧 聽音辨字</button>
         <button class="btn btn-gold btn-sm" id="btnOpenScramble">🧩 句型重組</button>
         <button class="btn btn-matcha btn-sm" id="btnOpenNotebook">📖 複習本 (<span id="notebookCount">0</span>)</button>
+        <button class="btn btn-outline btn-sm" id="btnOpenHistory">📊 學習歷程</button>
         <button class="btn btn-outline btn-sm" id="btnOpenVoice">🎙️ 語音設定</button>
+        <button class="btn btn-primary btn-sm" id="btnOpenInstallApp">📲 下載 App</button>
       </div>
     </header>
 
@@ -593,11 +597,11 @@
     </div>
   </div>
 
-  <!-- Modal 6: Kana (Hiragana & Katakana) Practice -->
+  <!-- Modal 6: Kana (104 Sounds: Seion, Dakuon, Handakuon, Yoon) Practice -->
   <div class="modal-backdrop" id="kanaModal">
     <div class="modal-card modal-wide">
       <div class="modal-header">
-        <h3 class="modal-title">あア 五十音平假名・片假名互動練習</h3>
+        <h3 class="modal-title">あア 完整五十音（清音・濁音・半濁音・拗音 104 音）</h3>
         <button class="close-btn" data-close="kanaModal" aria-label="關閉">✕</button>
       </div>
 
@@ -609,13 +613,19 @@
 
       <!-- Tab 1: Interactive Chart -->
       <div id="kanaChartView">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;" id="kanaGroupTabs">
+          <button type="button" class="region-chip active" data-kanagroup="seion">清音 (46)</button>
+          <button type="button" class="region-chip" data-kanagroup="dakuon">濁音 (20)</button>
+          <button type="button" class="region-chip" data-kanagroup="handakuon">半濁音 (5)</button>
+          <button type="button" class="region-chip" data-kanagroup="yoon">拗音 (33)</button>
+        </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;" id="kanaScriptFilter">
           <button type="button" class="region-chip active" data-script="both">平片對照（あ ア）</button>
           <button type="button" class="region-chip" data-script="hira">僅平假名（ひらがな）</button>
           <button type="button" class="region-chip" data-script="kata">僅片假名（カタカナ）</button>
         </div>
         <div class="kana-selected-banner" id="kanaSelectedDetail">
-          <span>👆 點擊下方任意五十音方塊，立即聽純正日語發音與記憶例字！</span>
+          <span>👆 點擊下方任意假名方塊，立即聽純正日語發音與漢字振假名例字！</span>
         </div>
         <div class="kana-chart-grid" id="kanaChartGrid"></div>
       </div>
@@ -623,12 +633,21 @@
       <!-- Tab 2: Kana Quiz -->
       <div id="kanaQuizView" style="display:none;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <select id="kanaQuizModeSelect" style="max-width:280px;">
-            <option value="listen_hira">🔊 聽發音 → 選平假名</option>
-            <option value="listen_kata">🔊 聽發音 → 選片假名</option>
-            <option value="hira_to_kata">🔄 看平假名 → 選片假名</option>
-            <option value="kana_to_romaji">🔤 看假名 → 選羅馬拼音</option>
-          </select>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; flex:1;">
+            <select id="kanaQuizGroupSelect" style="max-width:190px;">
+              <option value="ALL">全部 104 音混合</option>
+              <option value="seion">清音 (46)</option>
+              <option value="dakuon">濁音 (20)</option>
+              <option value="handakuon">半濁音 (5)</option>
+              <option value="yoon">拗音 (33)</option>
+            </select>
+            <select id="kanaQuizModeSelect" style="max-width:220px;">
+              <option value="listen_hira">🔊 聽發音 → 選平假名</option>
+              <option value="listen_kata">🔊 聽發音 → 選片假名</option>
+              <option value="hira_to_kata">🔄 看平假名 → 選片假名</option>
+              <option value="kana_to_romaji">🔤 看假名 → 選羅馬拼音</option>
+            </select>
+          </div>
           <span class="pill-badge xp" id="kanaQuizCombo">🔥 0 Combo</span>
         </div>
 
@@ -647,7 +666,7 @@
 
       <!-- Tab 3: Handwriting Tracing Pad -->
       <div id="kanaWriteView" style="display:none; text-align:center;">
-        <div id="kanaWriteInfo" style="font-size:0.88rem; font-weight:700; color:var(--indigo-ink); margin-bottom:6px;"></div>
+        <div id="kanaWriteInfo" class="ruby-text" style="font-size:0.88rem; font-weight:700; color:var(--indigo-ink); margin-bottom:6px;"></div>
         <div class="kana-write-box">
           <div class="kana-write-ghost" id="kanaWriteGhost">あ</div>
           <canvas id="kanaWriteCanvas" width="320" height="320"></canvas>
@@ -663,12 +682,17 @@
     </div>
   </div>
 
-  <!-- Modal 7: Practical Japan Travel Dialogues -->
+  <!-- Modal 7: Daily Life (17 Topics) & Practical Travel Dialogues (6 Topics) -->
   <div class="modal-backdrop" id="travelModal">
     <div class="modal-card modal-wide">
       <div class="modal-header">
-        <h3 class="modal-title">🧳 日本實用旅遊對話（6 大實戰情境）</h3>
+        <h3 class="modal-title">🏠 日常用語（17 主題）× 🧳 旅遊實戰對話</h3>
         <button class="close-btn" data-close="travelModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="mode-tabs" id="convSectionTabs" style="grid-template-columns: repeat(2, 1fr);">
+        <button type="button" class="mode-tab active" data-convsec="daily">🏠 日常生活用語 (17)</button>
+        <button type="button" class="mode-tab" data-convsec="travel">✈️ 日本旅遊實戰 (6)</button>
       </div>
 
       <div class="region-filter-bar" id="travelScenarioTabs"></div>
@@ -676,6 +700,84 @@
       <div class="travel-phrase-list" id="travelPhraseList"></div>
     </div>
   </div>
+
+  <!-- Modal 8: Learning History & Reset Controls -->
+  <div class="modal-backdrop" id="historyModal">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3 class="modal-title">📊 個人學習歷程紀錄（自動保留・可清除重來）</h3>
+        <button class="close-btn" data-close="historyModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="history-kpi-grid" id="historyKpiGrid"></div>
+      <div class="history-breakdown-bar" id="historyBreakdownBar"></div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <strong style="font-size:0.86rem; color:var(--indigo-ink);">🕒 最近學習活動時間軸</strong>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-outline" id="btnClearHistoryLogs">🧹 僅清除紀錄明細</button>
+          <button type="button" class="btn btn-sm btn-danger-outline" id="btnResetAllProgress">🗑️ 全部清除重來</button>
+        </div>
+      </div>
+
+      <div class="history-log-list" id="historyLogList"></div>
+    </div>
+  </div>
+
+  <!-- Modal 9: Download / Install Mobile App Guide (Android + iOS Safari) -->
+  <div class="modal-backdrop" id="installAppModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">📲 將「和風旅學」下載安裝到手機</h3>
+        <button class="close-btn" data-close="installAppModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:12px; background:var(--washi-bg); border:1.5px solid var(--washi-border); border-radius:14px; padding:12px; margin-bottom:14px;">
+        <img src="./icons/icon-192.png" alt="和風旅學 App 圖示" width="56" height="56" style="border-radius:14px; box-shadow:0 4px 10px rgba(0,0,0,0.16); flex-shrink:0;" />
+        <div>
+          <strong style="color:var(--indigo-ink); font-size:1rem;">和風旅學｜沉浸式日語 App</strong>
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">免經商店審核・支援 100% 離線快取・全螢幕原生體驗</div>
+          <div id="pwaStatusText" style="font-size:0.76rem; font-weight:700; color:var(--matcha-green); margin-top:4px;">✅ 離線快取與安裝設定已就緒</div>
+        </div>
+      </div>
+
+      <!-- Android / Desktop Native Install Action -->
+      <div id="installNativeBox" style="display:none; margin-bottom:14px;">
+        <button type="button" class="btn btn-primary" id="btnModalInstallNow" style="width:100%; font-size:0.95rem; padding:11px;">
+          ⬇️ 立即下載安裝到手機主畫面
+        </button>
+      </div>
+
+      <!-- iOS Safari Guided Steps -->
+      <div class="install-guide-box" id="installIosBox">
+        <div class="install-guide-title">🍎 iPhone / iPad（Safari 瀏覽器）安裝步驟</div>
+        <ol class="install-steps">
+          <li>點擊 Safari 畫面最下方的 <strong>「分享」按鈕（方框＋向上箭頭 ⍗）</strong>。</li>
+          <li>向上滑動選單，點選 <strong>「加入主畫面 ＋」</strong>。</li>
+          <li>點選右上角 <strong>「新增」</strong>，桌面即會出現「和風旅學」App 圖示！</li>
+        </ol>
+      </div>
+
+      <!-- Android Chrome Manual Fallback Steps -->
+      <div class="install-guide-box" id="installAndroidBox" style="margin-top:10px;">
+        <div class="install-guide-title">🤖 Android 手機（Chrome 瀏覽器）安裝步驟</div>
+        <ol class="install-steps">
+          <li>點擊 Chrome 右上角 <strong>「⋮」選單</strong>。</li>
+          <li>點選 <strong>「安裝應用程式」</strong> 或 <strong>「加到主畫面」</strong>。</li>
+          <li>確認安裝後，即可像一般 App 從手機桌面離線開啟！</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Native Bottom App Navigation Dock -->
+  <nav class="mobile-app-dock" aria-label="手機 App 快捷導覽">
+    <button type="button" class="dock-item active" id="dockExplore"><span>🌍</span><small>探索</small></button>
+    <button type="button" class="dock-item" id="dockKana"><span>あ</span><small>五十音</small></button>
+    <button type="button" class="dock-item" id="dockDaily"><span>🏠</span><small>日常</small></button>
+    <button type="button" class="dock-item" id="dockQuiz"><span>🎧</span><small>測驗</small></button>
+    <button type="button" class="dock-item" id="dockHistory"><span>📊</span><small>歷程</small></button>
+  </nav>
 
   <div class="toast" id="toastEl" role="status" aria-live="polite"></div>
 

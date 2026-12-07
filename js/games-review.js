@@ -41,7 +41,8 @@ export function createGamesAndReviewController(ctx) {
     showToast,
     openSpeakingModal,
     onNotebookChanged,
-    closeModalById
+    closeModalById,
+    recordLearningEvent
   } = ctx;
 
   // --------------------------------------------------------------------------
@@ -261,6 +262,14 @@ export function createGamesAndReviewController(ctx) {
       fb.style.color = "#1F471A";
       fb.innerHTML = `<strong>✅ 正解！</strong> ${escapeHtml(q.correct.word)}（${escapeHtml(q.correct.kana)}）＝ ${escapeHtml(q.correct.meaning)}（+${earned} XP）`;
       addXp(earned, quizMode === "TIMED" ? "計時聽音答對" : "聽音辨字答對");
+      recordLearningEvent?.({
+        icon: "🎧",
+        category: "聽音辨字",
+        detail: `答對「${q.correct.word}（${q.correct.kana}）」`,
+        xp: earned,
+        statKey: "quizCorrect"
+      });
+      if (state.history?.stats) state.history.stats.quizTotal++;
     } else {
       quizCombo = 0;
       clickedBtn.classList.add("wrong");
@@ -270,8 +279,9 @@ export function createGamesAndReviewController(ctx) {
       fb.innerHTML = `<strong>❌ 差一點！</strong> 正確答案是 <strong>${escapeHtml(q.correct.word)}</strong>【${escapeHtml(q.correct.kana)}】— ${escapeHtml(q.correct.meaning)}。已自動加入「📖 複習本」。`;
       if (!state.weak.includes(q.correct.key)) {
         state.weak.push(q.correct.key);
-        saveState();
       }
+      if (state.history?.stats) state.history.stats.quizTotal++;
+      saveState();
     }
 
     document.getElementById("quizComboLabel").textContent = `🔥 ${quizCombo} Combo`;
@@ -469,6 +479,13 @@ export function createGamesAndReviewController(ctx) {
       fb.style.color = "#1F471A";
       fb.innerHTML = `<strong>✅ 完美重組！</strong><br/>${escapeHtml(q.exJp)}（+20 XP）`;
       addXp(20, "文法句型重組正確");
+      recordLearningEvent?.({
+        icon: "🧩",
+        category: "句型重組",
+        detail: `完成「${q.pattern}」`,
+        xp: 20,
+        statKey: "scrambleSolved"
+      });
       document.getElementById("scrambleScoreLabel").textContent = `得分：${scrambleScore}`;
       document.getElementById("btnCheckScramble").disabled = true;
       const nextBtn = document.getElementById("btnNextScramble");
@@ -602,7 +619,8 @@ export function createGamesAndReviewController(ctx) {
         stamps: state.stamps || [],
         stars: state.stars || [],
         weak: state.weak || [],
-        voice: state.voice || { voiceName: "", rate: 0.92, pitch: 1.0 }
+        voice: state.voice || { voiceName: "", rate: 0.92, pitch: 1.0 },
+        history: state.history || null
       }
     };
 
@@ -644,6 +662,9 @@ export function createGamesAndReviewController(ctx) {
         }
         if (src.voice && typeof src.voice === "object") {
           state.voice = { ...state.voice, ...src.voice };
+        }
+        if (src.history && typeof src.history === "object") {
+          state.history = src.history;
         }
 
         saveState();

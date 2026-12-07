@@ -22,6 +22,8 @@ import { createInteractiveGlobe } from "./globe-3d.js";
 import { createCesiumGlobeController } from "./cesium-globe.js";
 import { createJapaneseDiorama } from "./diorama-3d.js";
 import { createKanaAndTravelController } from "./kana-travel.js";
+import { autoRubyHtml } from "./ruby-utils.js";
+import { createDefaultHistory, createLearningHistoryController } from "./learning-history.js";
 
 const STORAGE_KEY = "wafuu_tabigaku_v2";
 const LEGACY_STORAGE_KEY = "wafuu_tabigaku_v1";
@@ -42,7 +44,8 @@ const defaultState = {
     voiceName: "",
     rate: 0.94,
     pitch: 1.08
-  }
+  },
+  history: createDefaultHistory()
 };
 
 function cloneDefaultState() {
@@ -72,6 +75,7 @@ let cesiumController = null;
 let cesiumActive = false;
 let dioramaController = null;
 let kanaTravelController = null;
+let historyController = null;
 let currentStageView = "globe";
 
 function escapeHtml(str) {
@@ -446,7 +450,7 @@ function renderSensesMode(container, spot) {
             }
           </div>
         </div>
-        <div class="sense-jp">${escapeHtml(it.jp)}</div>
+        <div class="sense-jp">${autoRubyHtml(it.jp)}</div>
         <p class="sense-text">${escapeHtml(it.zh)}</p>
       </div>
     `
@@ -485,7 +489,7 @@ function renderVocabMode(container, spot, vocabList) {
         <div class="vocab-card">
           <div class="vocab-head">
             <div>
-              <span class="vocab-kanji">${escapeHtml(v.word)}</span>
+              <span class="vocab-kanji"><ruby>${escapeHtml(v.word)}<rt>${escapeHtml(v.kana)}</rt></ruby></span>
               <span class="vocab-kana">【${escapeHtml(v.kana)}】</span>
               ${isWeak ? `<span style="margin-left:6px; font-size:0.72rem; background:#FEE4E2; color:#B42318; padding:2px 6px; border-radius:6px; font-weight:700;">待加強</span>` : ""}
             </div>
@@ -493,7 +497,7 @@ function renderVocabMode(container, spot, vocabList) {
           </div>
           <div class="vocab-meaning">${escapeHtml(v.meaning)}</div>
           <div class="vocab-ex">
-            <div class="vocab-ex-jp">${escapeHtml(v.exJp)}</div>
+            <div class="vocab-ex-jp">${autoRubyHtml(v.exJp)}</div>
             <div style="color:var(--text-muted);">${escapeHtml(v.exZh)}</div>
           </div>
           <div class="vocab-actions">
@@ -553,7 +557,7 @@ function renderGrammarMode(container, grammarList) {
         <div class="grammar-pattern">${escapeHtml(g.pattern)}</div>
         <div class="grammar-note">${escapeHtml(g.note)}</div>
         <div class="vocab-ex">
-          <div class="vocab-ex-jp">${escapeHtml(g.exJp)}</div>
+          <div class="vocab-ex-jp">${autoRubyHtml(g.exJp)}</div>
           <div style="color:var(--text-muted);">${escapeHtml(g.exZh)}</div>
         </div>
         <div class="vocab-actions" style="margin-top:8px;">
@@ -592,7 +596,7 @@ function renderDialogueMode(container, spot, dialogue) {
     <div class="dialogue-box">
       <div class="npc-bubble">
         <div class="npc-speaker">🗣️ ${escapeHtml(dialogue.speaker)}（${escapeHtml(spot.name)}・${escapeHtml(state.level)}）</div>
-        <div class="npc-jp">${escapeHtml(dialogue.jp)}</div>
+        <div class="npc-jp">${autoRubyHtml(dialogue.jp)}</div>
         <div class="npc-zh">${escapeHtml(dialogue.zh)}</div>
         <div style="display:flex; gap:6px; margin-top:8px;">
           <button class="btn btn-sm btn-indigo" id="btnPlayNpc">🔊 聽對方台詞</button>
@@ -607,7 +611,7 @@ function renderDialogueMode(container, spot, dialogue) {
             (c, idx) => `
           <div class="choice-item">
             <button class="choice-select-btn" data-cidx="${idx}">
-              <span class="choice-jp">${escapeHtml(c.jp)}</span>
+              <span class="choice-jp">${autoRubyHtml(c.jp)}</span>
               <span class="choice-zh">${escapeHtml(c.zh)}</span>
             </button>
             <button class="btn btn-sm btn-outline" data-speak="${escapeAttr(c.jp)}" data-rate="0.92" aria-label="朗讀選項">🔊</button>
@@ -650,6 +654,13 @@ function renderDialogueMode(container, spot, dialogue) {
         playFeedbackTone("ok");
         fb.innerHTML = `<strong>✅ 自然的日語回應！</strong><br/>對方回覆：「${escapeHtml(c.reply)}」`;
         addXp(15, "完成情境會話回應");
+        historyController?.recordEvent({
+          icon: "💬",
+          category: "情境會話",
+          detail: `完成「${spot.name.split("・")[0]}・${state.level}」會話`,
+          xp: 15,
+          statKey: "dialogueSolved"
+        });
         if (!state.stamps.includes(spot.id)) {
           state.stamps.push(spot.id);
           saveState();
@@ -669,7 +680,7 @@ function renderDialogueMode(container, spot, dialogue) {
 // 開口跟讀評分視窗
 // ============================================================================
 function getSpeakDemoText(item) {
-  // 單字跟讀優先使用校正假名（避免多音字誤唸）；完整句子使用原句（會經 TTS 校正表處理）
+  if (item.speakText) return item.speakText;
   if (item.vocabKey && item.kana) return item.kana;
   return item.jp;
 }
@@ -723,6 +734,13 @@ function handleStartMic() {
           renderStudio();
         }
         addXp(10, "日語跟讀達標");
+        historyController?.recordEvent({
+          icon: "🎤",
+          category: "開口跟讀",
+          detail: `跟讀「${activeSpeakItem.jp.slice(0, 14)}」得分 ${score}%`,
+          xp: 10,
+          statKey: "speakPracticed"
+        });
       } else {
         playFeedbackTone("err");
         noteEl.style.color = "#B42318";
@@ -1002,25 +1020,97 @@ function bindCoreEvents() {
     });
   });
 
-  // PWA Install Prompt
+  // PWA Install Prompt + iOS/Android App Download Modal + Mobile Bottom Dock
   let deferredPrompt = null;
+  const isStandalone =
+    window.matchMedia?.("(display-mode: standalone)")?.matches ||
+    window.navigator.standalone === true;
+  const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent || "");
+
+  const btnOpenInstallApp = document.getElementById("btnOpenInstallApp");
+  const installNativeBox = document.getElementById("installNativeBox");
+  const pwaStatusText = document.getElementById("pwaStatusText");
+
+  if (isStandalone && btnOpenInstallApp) {
+    btnOpenInstallApp.style.display = "none";
+  }
+
+  const triggerNativeInstall = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const res = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    document.getElementById("pwaBanner")?.classList.remove("show");
+    if (installNativeBox) installNativeBox.style.display = "none";
+    if (res?.outcome === "accepted") {
+      closeModalById("installAppModal");
+      showToast("🎉 正在安裝「和風旅學」到您的手機桌面！");
+    }
+  };
+
   window.addEventListener("beforeinstallprompt", e => {
     e.preventDefault();
     deferredPrompt = e;
-    document.getElementById("pwaBanner").classList.add("show");
+    document.getElementById("pwaBanner")?.classList.add("show");
+    if (installNativeBox) installNativeBox.style.display = "block";
+    if (pwaStatusText) pwaStatusText.textContent = "✅ 您的裝置支援一鍵直接安裝！";
   });
 
-  document.getElementById("btnInstallPwa").addEventListener("click", async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-    document.getElementById("pwaBanner").classList.remove("show");
+  window.addEventListener("appinstalled", () => {
+    document.getElementById("pwaBanner")?.classList.remove("show");
+    if (btnOpenInstallApp) btnOpenInstallApp.style.display = "none";
+    showToast("🎉 「和風旅學」App 已安裝完成！");
   });
 
-  document.getElementById("btnDismissPwa").addEventListener("click", () => {
-    document.getElementById("pwaBanner").classList.remove("show");
+  document.getElementById("btnInstallPwa")?.addEventListener("click", triggerNativeInstall);
+  document.getElementById("btnModalInstallNow")?.addEventListener("click", triggerNativeInstall);
+
+  document.getElementById("btnOpenInstallApp")?.addEventListener("click", () => {
+    if (installNativeBox) installNativeBox.style.display = deferredPrompt ? "block" : "none";
+    const iosBox = document.getElementById("installIosBox");
+    const androidBox = document.getElementById("installAndroidBox");
+    if (iosBox && androidBox) {
+      iosBox.style.borderColor = isIos ? "var(--torii-red)" : "var(--washi-border)";
+      androidBox.style.borderColor = !isIos ? "var(--torii-red)" : "var(--washi-border)";
+    }
+    if (pwaStatusText) {
+      pwaStatusText.textContent = isStandalone
+        ? "✅ 您目前正以獨立 App 模式使用中"
+        : deferredPrompt
+          ? "✅ 偵測到支援一鍵直接安裝到手機主畫面！"
+          : isIos
+            ? "🍎 請依下方 Safari 三步驟加入 iPhone 主畫面"
+            : "🤖 請點擊瀏覽器右上角選單選擇「安裝應用程式」";
+    }
+    openModalById("installAppModal");
   });
+
+  document.getElementById("btnDismissPwa")?.addEventListener("click", () => {
+    document.getElementById("pwaBanner")?.classList.remove("show");
+  });
+
+  // 手機原生底部導覽列連動
+  document.getElementById("dockExplore")?.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  document.getElementById("dockKana")?.addEventListener("click", () => {
+    document.getElementById("btnOpenKana")?.click();
+  });
+  document.getElementById("dockDaily")?.addEventListener("click", () => {
+    document.getElementById("btnOpenDaily")?.click();
+  });
+  document.getElementById("dockQuiz")?.addEventListener("click", () => {
+    document.getElementById("btnOpenListening")?.click();
+  });
+  document.getElementById("dockHistory")?.addEventListener("click", () => {
+    document.getElementById("btnOpenHistory")?.click();
+  });
+
+  // 支援 PWA App 圖示長按捷徑（#kana / #daily / #quiz）
+  const hash = window.location.hash;
+  if (hash === "#kana") setTimeout(() => document.getElementById("btnOpenKana")?.click(), 250);
+  if (hash === "#daily") setTimeout(() => document.getElementById("btnOpenDaily")?.click(), 250);
+  if (hash === "#quiz") setTimeout(() => document.getElementById("btnOpenListening")?.click(), 250);
 }
 
 function registerServiceWorker() {
@@ -1041,6 +1131,28 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("voiceCalibrationHint")
   );
 
+  historyController = createLearningHistoryController({
+    getState: () => state,
+    saveState,
+    openModalById,
+    showToast,
+    totalSpotsCount: JAPAN_SPOTS.length,
+    resetAllProgress: () => {
+      const preservedVoice = { ...state.voice };
+      state = cloneDefaultState();
+      state.voice = preservedVoice;
+      try {
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+      } catch (_) {}
+      saveState();
+      renderRegionFilterBar();
+      renderMapPins();
+      renderStudio();
+      globeController?.focusSpot(state.selectedSpotId);
+    }
+  });
+  historyController.ensureHistory();
+
   gamesController = createGamesAndReviewController({
     getState: () => state,
     saveState,
@@ -1048,6 +1160,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast,
     openSpeakingModal,
     closeModalById,
+    recordLearningEvent: evt => historyController?.recordEvent(evt),
     onNotebookChanged: () => {
       renderMapPins();
       renderStudio();
@@ -1059,7 +1172,8 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast,
     openSpeakingModal,
     openModalById,
-    closeModalById
+    closeModalById,
+    recordLearningEvent: evt => historyController?.recordEvent(evt)
   });
 
   updateHeaderBadges();
@@ -1107,5 +1221,6 @@ document.addEventListener("DOMContentLoaded", () => {
   bindCoreEvents();
   gamesController.bindGameAndReviewEvents();
   kanaTravelController.bindEvents();
+  historyController.bindEvents();
   registerServiceWorker();
 });
